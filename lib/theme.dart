@@ -29,6 +29,11 @@ ThemeData buildAppTheme() {
         surfaceTint: Colors.transparent,
       );
 
+  // Custom text styles derive from the theme's text styles so they keep the
+  // platform font family (and its Hebrew fallback) instead of a bare
+  // TextStyle that inherits no family.
+  final text = ThemeData(colorScheme: scheme).textTheme;
+
   final rounded = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(16),
   );
@@ -36,24 +41,27 @@ ThemeData buildAppTheme() {
   return ThemeData(
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.warmWhite,
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: AppColors.blue,
       foregroundColor: Colors.white,
       centerTitle: true,
       elevation: 0,
-      titleTextStyle: TextStyle(
+      titleTextStyle: text.titleLarge!.copyWith(
         color: Colors.white,
         fontSize: 22,
         fontWeight: FontWeight.bold,
       ),
-      iconTheme: IconThemeData(color: AppColors.gold),
-      actionsIconTheme: IconThemeData(color: AppColors.gold),
+      iconTheme: const IconThemeData(color: AppColors.gold),
+      actionsIconTheme: const IconThemeData(color: AppColors.gold),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(64, 56),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        textStyle: text.labelLarge!.copyWith(
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+        ),
         shape: rounded,
       ),
     ),
@@ -86,9 +94,12 @@ ThemeData buildAppTheme() {
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: AppColors.gold,
     ),
-    snackBarTheme: const SnackBarThemeData(
+    snackBarTheme: SnackBarThemeData(
       backgroundColor: AppColors.deepBlue,
-      contentTextStyle: TextStyle(color: Colors.white, fontSize: 16),
+      contentTextStyle: text.bodyLarge!.copyWith(
+        color: Colors.white,
+        fontSize: 16,
+      ),
       // Fixed so it never floats over the bottom guide-override button.
       behavior: SnackBarBehavior.fixed,
     ),
