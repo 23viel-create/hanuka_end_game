@@ -50,10 +50,10 @@ void main() {
 
     expect(state.currentStation, 3);
     expect(find.text('שלב 1 מתוך 7'), findsOneWidget);
-    expect(find.text('אישור מדריך'), findsOneWidget);
+    expect(find.text('אישור מדריך (סריקת QR)'), findsOneWidget);
 
     // Admin mode: the guide-pass button offers a simulation.
-    await tester.tap(find.text('אישור מדריך'));
+    await tester.tap(find.text('אישור מדריך (סריקת QR)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('סימולציית מעבר מדריך (מנהל)'));
     await tester.pumpAndSettle();

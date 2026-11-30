@@ -5,12 +5,22 @@ import '../screens/qr_scanner_screen.dart';
 import '../services/qr_parser.dart';
 import '../state/game_state.dart';
 
+enum GuidePassButtonStyle { filled, outlined, text }
+
 /// Lets a guide override any station by scanning the `GUIDE|PASS` QR.
 ///
 /// In Admin Mode the button offers "Simulate Guide Pass" as well, which runs
 /// exactly the same completion path without needing the printed code.
 class GuidePassButton extends StatelessWidget {
-  const GuidePassButton({super.key, this.onPassed});
+  const GuidePassButton({
+    super.key,
+    this.onPassed,
+    this.style = GuidePassButtonStyle.outlined,
+  });
+
+  static const String label = 'אישור מדריך (סריקת QR)';
+
+  final GuidePassButtonStyle style;
 
   /// Called just before the station is completed, so a station can clean up
   /// its in-progress data. The game then advances automatically.
@@ -72,11 +82,30 @@ class GuidePassButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextButton.icon(
-      onPressed: () => _onPressed(context),
-      icon: const Icon(Icons.support_agent),
-      label: const Text('אישור מדריך'),
-    );
+    void onPressed() => _onPressed(context);
+    const icon = Icon(Icons.support_agent);
+    const text = Text(label);
+    return switch (style) {
+      GuidePassButtonStyle.filled => FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: Theme.of(context).colorScheme.secondary,
+          foregroundColor: Colors.black,
+        ),
+        onPressed: onPressed,
+        icon: icon,
+        label: text,
+      ),
+      GuidePassButtonStyle.outlined => OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: icon,
+        label: text,
+      ),
+      GuidePassButtonStyle.text => TextButton.icon(
+        onPressed: onPressed,
+        icon: icon,
+        label: text,
+      ),
+    };
   }
 }
 

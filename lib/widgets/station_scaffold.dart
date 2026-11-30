@@ -14,7 +14,12 @@ class StationScaffold extends StatelessWidget {
     required this.stationId,
     required this.body,
     this.onGuidePass,
+    this.showGuideButton = true,
   });
+
+  /// Hide the bottom guide button when the body already shows one (e.g. in
+  /// a failure panel) to avoid duplicates.
+  final bool showGuideButton;
 
   final int stationId;
   final Widget body;
@@ -28,7 +33,7 @@ class StationScaffold extends StatelessWidget {
     final step = context.select<GameState, int>((s) => s.currentStepIndex);
     return Scaffold(
       appBar: AppBar(
-        title: Text(info.title),
+        title: Text(info.label),
         automaticallyImplyLeading: false,
         actions: const [SettingsButton()],
         bottom: PreferredSize(
@@ -54,10 +59,11 @@ class StationScaffold extends StatelessWidget {
               ),
             ),
             Expanded(child: body),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Center(child: GuidePassButton(onPassed: onGuidePass)),
-            ),
+            if (showGuideButton)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: GuidePassButton(onPassed: onGuidePass),
+              ),
           ],
         ),
       ),
@@ -65,45 +71,53 @@ class StationScaffold extends StatelessWidget {
   }
 }
 
-/// Temporary body used until each station's real content is built.
-class StationPlaceholderBody extends StatelessWidget {
-  const StationPlaceholderBody({super.key, required this.stationId});
+/// Title + bullet instructions card shown at the top of a station.
+class InstructionCard extends StatelessWidget {
+  const InstructionCard({
+    super.key,
+    required this.title,
+    required this.instructions,
+  });
 
-  final int stationId;
+  final String title;
+  final List<String> instructions;
 
   @override
   Widget build(BuildContext context) {
-    final info = StationInfo.of(stationId);
     final textTheme = Theme.of(context).textTheme;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            CircleAvatar(
-              radius: 48,
-              backgroundColor: AppColors.blue,
-              child: Text(
-                '$stationId',
-                style: textTheme.displaySmall?.copyWith(color: Colors.white),
-              ),
-            ),
-            const SizedBox(height: 16),
             Text(
-              info.title,
-              textAlign: TextAlign.center,
+              title,
               style: textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.bold,
+                color: AppColors.blue,
               ),
             ),
             const SizedBox(height: 8),
-            Text(
-              info.placeholderDescription,
-              textAlign: TextAlign.center,
-              style: textTheme.bodyLarge,
-            ),
+            for (final line in instructions)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsetsDirectional.only(top: 4, end: 8),
+                      child: Icon(
+                        Icons.local_fire_department,
+                        size: 18,
+                        color: AppColors.gold,
+                      ),
+                    ),
+                    Expanded(child: Text(line, style: textTheme.bodyLarge)),
+                  ],
+                ),
+              ),
           ],
         ),
       ),

@@ -31,3 +31,49 @@ All QR scanning uses `mobile_scanner`.
 - **Response Contract:** Prompt Gemini to return **strict JSON only**:
   ```json
   {"confidence": 85, "passed": true, "reason": "הסבר קצר בעברית"}
+  ```
+- **Pass Threshold:** `confidence >= 60`.
+- **Fallback UX:** On every AI station, if verification fails (or network fails), display the Hebrew `reason` and two clear buttons: "נסה שוב" (Retry) and "אישור מדריך (סריקת QR)" (Guide Override).
+
+## 5. Settings & Admin Mode
+Accessible from an AppBar gear icon on every screen:
+
+- **Font Size Control:** Increase / decrease global text scale (`0.85` to `1.5`), persisted via `shared_preferences`.
+- **Admin Mode Unlock:** Button "מצב מנהל" opens a PIN dialog. Correct PIN: `643216`.
+- **Admin Controls (visible only when unlocked):**
+    - **Jump to Station:** Direct buttons for Stations `1`–`7`, Start Screen, and Victory Screen.
+    - **Manual Start Config:** Dropdown to pick `startStation` (`4, 1, 2, 7, 3, 6`), `groupWord` (`חנוכה`, `מכבים`, `מלחמה`, `חשמונאי`, `שלהבת`), and text field for `apiKey` (allows full testing without printing QR codes).
+    - **Simulate Guide Pass:** Button to pass the current station immediately without scanning.
+    - **Reset Progress:** Clears saved game state and returns to Start Screen.
+
+## 6. The 7 Stations
+
+- **Station 1 — צילום לפי אותיות (`חנוכה`):**
+    - 5 slots corresponding to the letters `ח`, `נ`, `ו`, `כ`, `ה`.
+    - For each slot: user captures a photo via camera and enters a Hebrew word describing what they photographed.
+    - AI verifies: (a) the described object is clearly visible in the photo, and (b) the Hebrew word starts with the target letter.
+    - Station completes when all 5 letters pass (or via Guide QR).
+- **Station 2 — 5 סביבונים מסתובבים:**
+    - Instructions: Spin 5 dreidels simultaneously and photograph them standing/spinning.
+    - AI verifies 5 upright/spinning dreidels (`>= 60%`). Prominent Guide QR button.
+- **Station 3 — מגדל 44 כוסות:**
+    - Instructions: Build a cup tower of 44 cups representing the candles lit each night of Hanukkah.
+    - AI verifies a tall cup tower (`>= 60%`). Prominent Guide QR button.
+- **Station 4 — חנוכייה עם מקלות סושי:**
+    - Instructions: Place 8 candles + Shamash into a Hanukkiah using chopsticks (guide supervises).
+    - Photo capture + AI verifies a Hanukkiah with 8 candles and a Shamash (`>= 60%`), plus Guide QR button.
+- **Station 5 (FINAL) — חידת השמש והברקודים (Deterministic, No AI):**
+    - Displays a Hanukkah riddle story containing the 5 possible group words (`חנוכה`, `מכבים`, `מלחמה`, `חשמונאי`, `שלהבת`), ending with the hint: "תזכרו שמותר להשתמש רק בשמש".
+    - Team receives 15 letter QR cards from the guide, finds their `groupWord`, types it into a text field, and clicks "סרוק את הברקוד".
+    - Validation: typed word (trimmed) == `groupWord` AND scanned QR == `LETTER|<middleCharOfGroupWord>`.
+    - Middle letters: `חנוכה`->`ו`, `מכבים`->`ב`, `מלחמה`->`ח`, `חשמונאי`->`ו`, `שלהבת`->`ה`.
+    - Guide QR fallback also supported.
+- **Station 6 — נר קשור בתוך בקבוק:**
+    - Instructions: Tie a candle to a team member and lower it into a bottle; photograph the candle suspended inside the bottle.
+    - AI verifies a candle inside a bottle (do not require the thin string to be visible) (`>= 60%`). Guide QR fallback.
+- **Station 7 — באנו חושך לגרש (Quiz, No AI):**
+    - Data stored in a dedicated, easy-to-edit file `lib/data/station7_questions.dart` with 10 placeholder Hanukkah questions (4 multiple-choice options each) and a placeholder image asset (`assets/images/hanukkah_quiz.png`).
+    - Phase A: Display the image full-width with a button "התחל שאלות".
+    - Phase B: Hide the image. Present 3 random non-repeating questions in a row, each with a 10-second countdown timer.
+    - If all 3 are answered correctly -> station complete.
+    - If any answer is wrong or timer hits 0 -> show brief failure message and return to Phase A (viewing the image again).
