@@ -108,40 +108,48 @@ class _Station7ScreenState extends State<Station7Screen>
     // start button sits at the bottom of a long page).
     return ListView(
       key: const ValueKey('phase-a'),
-      padding: const EdgeInsets.all(16),
+      // No horizontal padding here: the image spans the full screen width.
+      padding: const EdgeInsets.symmetric(vertical: 16),
       children: [
-        const InstructionCard(
-          title: station7Title,
-          instructions: [
-            'הסתכלו היטב בתמונה וזכרו כמה שיותר פרטים.',
-            'כשאתם מוכנים – התחילו. התמונה תיעלם!',
-            'ענו נכון על 3 שאלות ברצף, 10 שניות לכל שאלה.',
-            'טעות או סוף הזמן – חוזרים לתמונה.',
-          ],
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: InstructionCard(
+            title: station7Title,
+            instructions: [
+              'הסתכלו היטב בתמונה וזכרו כמה שיותר פרטים.',
+              'כשאתם מוכנים – התחילו. התמונה תיעלם!',
+              'ענו נכון על 3 שאלות ברצף, 10 שניות לכל שאלה.',
+              'טעות או סוף הזמן – חוזרים לתמונה.',
+            ],
+          ),
         ),
         const SizedBox(height: 16),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Image.asset(
-            station7ImageAsset,
-            width: double.infinity,
-            fit: BoxFit.fitWidth,
-            errorBuilder: (_, _, _) => const AspectRatio(
-              aspectRatio: 3 / 2,
-              child: ColoredBox(
-                color: AppColors.blue,
-                child: Icon(Icons.image, color: Colors.white, size: 64),
-              ),
+        // Full width, BoxFit.contain and no clipping: every item in the
+        // picture stays visible, since the questions are about its details.
+        Image.asset(
+          station7ImageAsset,
+          key: const ValueKey('station7-image'),
+          width: double.infinity,
+          fit: BoxFit.contain,
+          semanticLabel: 'תמונת חנוכה לזיכרון',
+          errorBuilder: (_, _, _) => const AspectRatio(
+            aspectRatio: 4 / 3,
+            child: ColoredBox(
+              color: AppColors.blue,
+              child: Icon(Icons.image, color: Colors.white, size: 64),
             ),
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: widget.questions.length >= station7QuestionsPerRound
-              ? _startQuestions
-              : null,
-          icon: const Icon(Icons.play_arrow),
-          label: const Text('התחל שאלות'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: FilledButton.icon(
+            onPressed: widget.questions.length >= station7QuestionsPerRound
+                ? _startQuestions
+                : null,
+            icon: const Icon(Icons.play_arrow),
+            label: const Text('התחל שאלות'),
+          ),
         ),
       ],
     );

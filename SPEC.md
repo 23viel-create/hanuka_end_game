@@ -73,7 +73,7 @@ Accessible from an AppBar gear icon on every screen:
     - Instructions: Tie a candle to a team member and lower it into a bottle; photograph the candle suspended inside the bottle.
     - AI verifies a candle inside a bottle (do not require the thin string to be visible) (`>= 60%`). Guide QR fallback.
 - **Station 7 — באנו חושך לגרש (Quiz, No AI):**
-    - Data stored in a dedicated, easy-to-edit file `lib/data/station7_questions.dart` with 10 placeholder Hanukkah questions (4 multiple-choice options each) and a placeholder image asset (`assets/images/hanukkah_quiz.png`).
+    - Data stored in a dedicated, easy-to-edit file `lib/data/station7_questions.dart` with 10 Hebrew visual-memory questions about the image (4 multiple-choice options each) and the image asset (`assets/images/hanukkah_quiz.jpg`).
     - Phase A: Display the image full-width with a button "התחל שאלות".
     - Phase B: Hide the image. Present 3 random non-repeating questions in a row, each with a 10-second countdown timer.
     - If all 3 are answered correctly -> station complete.

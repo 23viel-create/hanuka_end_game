@@ -103,6 +103,20 @@ void main() {
 
       testWidgets('station 7 phase A and B', (tester) async {
         await pump(tester, 7);
+        // Phase A image: full width, contain (no cropping).
+        final imageFinder = find.byKey(const ValueKey('station7-image'));
+        while (imageFinder.evaluate().isEmpty) {
+          await tester.drag(find.byType(ListView), const Offset(0, -200));
+          await tester.pump();
+        }
+        final image = tester.widget<Image>(
+          find.byKey(const ValueKey('station7-image')),
+        );
+        expect(image.fit, BoxFit.contain);
+        expect(
+          tester.getSize(find.byKey(const ValueKey('station7-image'))).width,
+          _smallPhone.width,
+        );
         await scrollThrough(tester);
         final start = find.text('התחל שאלות');
         await tester.ensureVisible(start);
