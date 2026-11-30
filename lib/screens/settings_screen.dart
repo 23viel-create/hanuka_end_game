@@ -1,0 +1,563 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../models/station_info.dart';
+import '../state/game_state.dart';
+import '../theme.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final adminMode = context.select<GameState, bool>((s) => s.adminMode);
+    return Scaffold(
+      appBar: AppBar(title: const Text('הגדרות')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const _FontSizeCard(),
+            const SizedBox(height: 16),
+            if (adminMode) const _AdminPanel() else const _AdminLoginCard(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Font size
+// -----------------------------------------------------------------------------
+
+class _FontSizeCard extends StatelessWidget {
+  const _FontSizeCard();
+
+  static const double _step = 0.1;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<GameState>();
+    final scale = state.fontScale;
+    final textTheme = Theme.of(context).textTheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('גודל גופן', style: textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                IconButton.filledTonal(
+                  tooltip: 'הקטנת גופן',
+                  onPressed: scale > GameState.minFontScale
+                      ? () => state.setFontScale(scale - _step)
+                      : null,
+                  icon: const Icon(Icons.text_decrease),
+                ),
+                Expanded(
+                  child: Slider(
+                    value: scale,
+                    min: GameState.minFontScale,
+                    max: GameState.maxFontScale,
+                    divisions:
+                        ((GameState.maxFontScale - GameState.minFontScale) /
+                                _step)
+                            .round(),
+                    label: '${(scale * 100).round()}%',
+                    onChanged: state.setFontScale,
+                  ),
+                ),
+                IconButton.filledTonal(
+                  tooltip: 'הגדלת גופן',
+                  onPressed: scale < GameState.maxFontScale
+                      ? () => state.setFontScale(scale + _step)
+                      : null,
+                  icon: const Icon(Icons.text_increase),
+                ),
+              ],
+            ),
+            Text(
+              '${(scale * 100).round()}%',
+              textAlign: TextAlign.center,
+              style: textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.black12),
+              ),
+              child: const Text('תצוגה מקדימה: נס גדול היה פה!'),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: scale == GameState.defaultFontScale
+                  ? null
+                  : () => state.setFontScale(GameState.defaultFontScale),
+              child: const Text('איפוס לגודל ברירת מחדל'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Admin login
+// -----------------------------------------------------------------------------
+
+class _AdminLoginCard extends StatelessWidget {
+  const _AdminLoginCard();
+
+  Future<void> _promptPin(BuildContext context) async {
+    final pin = await showDialog<String>(
+      context: context,
+      builder: (_) => const _PinDialog(),
+    );
+    if (pin == null || !context.mounted) return;
+    final ok = context.read<GameState>().unlockAdmin(pin);
+    if (!ok) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('קוד שגוי')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.lock),
+        title: const Text('מצב מנהל'),
+        subtitle: const Text('למדריכים בלבד'),
+        trailing: const Icon(Icons.chevron_left),
+        onTap: () => _promptPin(context),
+      ),
+    );
+  }
+}
+
+class _PinDialog extends StatefulWidget {
+  const _PinDialog();
+
+  @override
+  State<_PinDialog> createState() => _PinDialogState();
+}
+
+class _PinDialogState extends State<_PinDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('כניסת מנהל'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        obscureText: true,
+        keyboardType: TextInputType.number,
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+        decoration: const InputDecoration(
+          labelText: 'קוד PIN',
+          border: OutlineInputBorder(),
+        ),
+        onSubmitted: (v) => Navigator.of(context).pop(v),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('ביטול'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('כניסה'),
+        ),
+      ],
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Admin panel
+// -----------------------------------------------------------------------------
+
+class _AdminPanel extends StatelessWidget {
+  const _AdminPanel();
+
+  /// Runs an admin action, then returns to the root so the resulting screen
+  /// (station / victory / start) is visible immediately.
+  static Future<void> _actAndReturn(
+    BuildContext context,
+    Future<void> Function(GameState s) action,
+  ) async {
+    final navigator = Navigator.of(context);
+    await action(context.read<GameState>());
+    navigator.popUntil((r) => r.isFirst);
+  }
+
+  static Future<bool> _confirm(BuildContext context, String message) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('אישור'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('ביטול'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('אישור'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<GameState>();
+    final textTheme = Theme.of(context).textTheme;
+    final hasStarted = state.hasStarted;
+
+    return Card(
+      color: const Color(0xFFFFF8E1),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.admin_panel_settings, color: AppColors.blue),
+                const SizedBox(width: 8),
+                Expanded(child: Text('מצב מנהל', style: textTheme.titleLarge)),
+                TextButton.icon(
+                  onPressed: state.lockAdmin,
+                  icon: const Icon(Icons.lock_outline),
+                  label: const Text('יציאה'),
+                ),
+              ],
+            ),
+            const Divider(),
+
+            // --- Status -----------------------------------------------------
+            _sectionTitle(context, 'מצב נוכחי'),
+            _StatusTable(state: state),
+            const SizedBox(height: 16),
+
+            // --- Jump to station -------------------------------------------
+            _sectionTitle(context, 'קפיצה לתחנה'),
+            Text(
+              hasStarted ? 'לפי מסלול הקבוצה (המספר הקטן = שלב):' : 'אין קבוצה פעילה – קפיצה תיצור קבוצת בדיקה שמתחילה בתחנה שנבחרה.',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (i, id)
+                    in (hasStarted ? state.route : const [1, 2, 3, 4, 5, 6, 7])
+                        .indexed)
+                  ChoiceChip(
+                    label: Text(
+                      hasStarted ? 'תחנה $id  ·  ${i + 1}' : 'תחנה $id',
+                    ),
+                    selected: state.currentStation == id,
+                    onSelected: (_) =>
+                        _actAndReturn(context, (s) => s.adminJumpToStation(id)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // --- Step controls ---------------------------------------------
+            _sectionTitle(context, 'שליטה בהתקדמות'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed:
+                      hasStarted &&
+                          (state.isFinished || state.currentStepIndex > 0)
+                      ? () =>
+                            _actAndReturn(context, (s) => s.adminPreviousStep())
+                      : null,
+                  icon: const Icon(Icons.arrow_forward),
+                  label: const Text('שלב קודם'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: hasStarted && !state.isFinished
+                      ? () => _actAndReturn(
+                          context,
+                          (s) => s.adminCompleteCurrentStation(),
+                        )
+                      : null,
+                  icon: const Icon(Icons.skip_previous),
+                  label: const Text('השלמת התחנה הנוכחית'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: hasStarted && !state.isFinished
+                      ? () => _actAndReturn(context, (s) => s.adminFinishGame())
+                      : null,
+                  icon: const Icon(Icons.emoji_events_outlined),
+                  label: const Text('מעבר למסך ניצחון'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // --- Team config -----------------------------------------------
+            _sectionTitle(context, 'נתוני קבוצה'),
+            _TeamEditor(
+              // Rebuild the editor's controllers when team data changes.
+              key: ValueKey(
+                '${state.startStation}|${state.groupWord}|${state.apiKey}',
+              ),
+              state: state,
+            ),
+            const SizedBox(height: 16),
+
+            // --- Data ------------------------------------------------------
+            _sectionTitle(context, 'נתונים'),
+            OutlinedButton.icon(
+              onPressed:
+                  state.station1Photos.isEmpty && state.station1Status.isEmpty
+                  ? null
+                  : () async {
+                      if (await _confirm(
+                            context,
+                            'למחוק את התמונות והסטטוס של תחנה 1?',
+                          ) &&
+                          context.mounted) {
+                        await context.read<GameState>().clearStation1Progress();
+                      }
+                    },
+              icon: const Icon(Icons.photo_library_outlined),
+              label: const Text('ניקוי התקדמות תחנה 1'),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: () async {
+                if (await _confirm(
+                      context,
+                      'לאפס את המשחק? כל ההתקדמות ונתוני הקבוצה יימחקו.',
+                    ) &&
+                    context.mounted) {
+                  await _actAndReturn(context, (s) => s.adminResetGame());
+                }
+              },
+              icon: const Icon(Icons.restart_alt),
+              label: const Text('איפוס משחק'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Widget _sectionTitle(BuildContext context, String title) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      title,
+      style: Theme.of(context).textTheme.titleMedium
+          ?.copyWith(fontWeight: FontWeight.bold, color: AppColors.blue),
+    ),
+  );
+}
+
+class _StatusTable extends StatefulWidget {
+  const _StatusTable({required this.state});
+
+  final GameState state;
+
+  @override
+  State<_StatusTable> createState() => _StatusTableState();
+}
+
+class _StatusTableState extends State<_StatusTable> {
+  bool _showKey = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.state;
+    final current = s.currentStation;
+    final key = s.apiKey;
+    final maskedKey = key.isEmpty
+        ? '—'
+        : _showKey
+        ? key
+        : '${key.substring(0, key.length.clamp(0, 6))}••••••';
+
+    final rows = <(String, String)>[
+      ('תחנת התחלה', s.startStation?.toString() ?? '—'),
+      ('מסלול', s.route.isEmpty ? '—' : s.route.join(' ← ')),
+      ('שלב נוכחי', '${s.currentStepIndex} (${s.currentStepIndex + 1}/7)'),
+      ('תחנה נוכחית', current == null ? '—' : StationInfo.of(current).title),
+      ('הסתיים', s.isFinished ? 'כן' : 'לא'),
+      ('מילת קבוצה', s.groupWord.isEmpty ? '—' : s.groupWord),
+      ('תמונות תחנה 1', '${s.station1Photos.length}'),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (label, value) in rows) _row(label, Text(value)),
+        _row(
+          'מפתח API',
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  maskedKey,
+                  textDirection: TextDirection.ltr,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (key.isNotEmpty)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: _showKey ? 'הסתרה' : 'הצגה',
+                  onPressed: () => setState(() => _showKey = !_showKey),
+                  icon: Icon(
+                    _showKey ? Icons.visibility_off : Icons.visibility,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(String label, Widget value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 110,
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
+        Expanded(child: value),
+      ],
+    ),
+  );
+}
+
+class _TeamEditor extends StatefulWidget {
+  const _TeamEditor({super.key, required this.state});
+
+  final GameState state;
+
+  @override
+  State<_TeamEditor> createState() => _TeamEditorState();
+}
+
+class _TeamEditorState extends State<_TeamEditor> {
+  late int _start = widget.state.startStation ?? GameState.circularOrder.first;
+  late final _word = TextEditingController(text: widget.state.groupWord);
+  late final _key = TextEditingController(text: widget.state.apiKey);
+
+  @override
+  void dispose() {
+    _word.dispose();
+    _key.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final state = context.read<GameState>();
+    final messenger = ScaffoldMessenger.of(context);
+    if (state.hasStarted) {
+      // Changing the start station re-routes the team; keep the same step.
+      await state.adminUpdateTeam(
+        startStation: _start,
+        groupWord: _word.text.trim(),
+        apiKey: _key.text.trim(),
+      );
+      messenger.showSnackBar(
+        const SnackBar(content: Text('נתוני הקבוצה עודכנו')),
+      );
+    } else {
+      final navigator = Navigator.of(context);
+      await state.startGame(
+        startStation: _start,
+        groupWord: _word.text.trim(),
+        apiKey: _key.text.trim(),
+      );
+      navigator.popUntil((r) => r.isFirst);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasStarted = widget.state.hasStarted;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropdownButtonFormField<int>(
+          initialValue: _start,
+          decoration: const InputDecoration(
+            labelText: 'תחנת התחלה',
+            border: OutlineInputBorder(),
+          ),
+          items: [
+            for (final id in GameState.circularOrder)
+              DropdownMenuItem(value: id, child: Text('תחנה $id')),
+          ],
+          onChanged: (v) => setState(() => _start = v ?? _start),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _word,
+          decoration: const InputDecoration(
+            labelText: 'מילת קבוצה (לתחנה 5)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _key,
+          textDirection: TextDirection.ltr,
+          decoration: const InputDecoration(
+            labelText: 'מפתח Gemini API',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: _save,
+          icon: Icon(hasStarted ? Icons.save : Icons.play_arrow),
+          label: Text(
+            hasStarted ? 'שמירת נתוני קבוצה' : 'התחלת משחק עם נתונים אלה',
+          ),
+        ),
+      ],
+    );
+  }
+}
