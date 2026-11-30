@@ -18,7 +18,8 @@ class Station5Screen extends StatefulWidget {
   static const int stationId = 5;
 
   static const String guideCallout =
-      'גשו למדריך המרכזי כדי לקבל את חבילת 15 קלפי האותיות של הקבוצה שלכם';
+      'עוד לא קיבלתם קלפים? גשו למדריך המרכזי כדי לקבל את חבילת 15 קלפי '
+      'האותיות של הקבוצה שלכם';
 
   /// Pure validation, exposed for tests.
   static String? validateWord(String typed, String groupWord) {
@@ -163,8 +164,8 @@ class _Station5ScreenState extends State<Station5Screen> {
             title: 'שלבי משימת הגמר',
             steps: [
               'קבלו מהמדריך המרכזי את חבילת 15 קלפי האותיות.',
-              'מצאו בחידה את המילה הסודית של הקבוצה וכתבו אותה כאן.',
-              'בחרו את קלף האות של "השמש" ולחצו "סרוק את הברקוד".',
+              'הרכיבו מהקלפים מילה סודית מתוך הסיפור והקלידו אותה כאן.',
+              'לחצו "סרוק את הברקוד" וסרקו את הקלף הנכון – זכרו את השמש!',
             ],
           ),
           const SizedBox(height: 16),

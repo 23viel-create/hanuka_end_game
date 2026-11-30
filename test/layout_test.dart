@@ -137,7 +137,16 @@ void main() {
         expect(rect.bottom, lessThanOrEqualTo(_smallPhone.height));
         expect(
           rect.bottom,
-          lessThanOrEqualTo(tester.getRect(find.text('באנו חושך לגרש')).top),
+          lessThanOrEqualTo(
+            tester
+                .getRect(
+                  find.descendant(
+                    of: find.byType(Card),
+                    matching: find.text('באנו חושך לגרש'),
+                  ),
+                )
+                .top,
+          ),
         );
         final image = tester.widget<Image>(
           find.descendant(of: imageFinder, matching: find.byType(Image)),

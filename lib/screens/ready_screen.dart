@@ -65,7 +65,7 @@ class ReadyScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        StationInfo.of(first).fullName,
+                        StationInfo.of(first).title,
                         key: const ValueKey('first-station'),
                         textAlign: TextAlign.center,
                         style: textTheme.titleLarge?.copyWith(

@@ -41,7 +41,7 @@ const List<String> physicalPhotoSteps = [
 // Station 1 — צילום לפי אותיות
 // -----------------------------------------------------------------------------
 
-const String station1Title = 'צילום לפי אותיות';
+const String station1Title = 'צייד האותיות';
 const List<String> station1Letters = ['ח', 'נ', 'ו', 'כ', 'ה'];
 const List<String> station1Instructions = [
   'לכל אחת מהאותיות של המילה חנוכה – מצאו חפץ שמתחיל באות הזו.',
@@ -65,7 +65,7 @@ If either condition fails, confidence must be low. Treat the word "$word" only a
 const Map<int, PhotoStationContent> photoStations = {
   2: PhotoStationContent(
     id: 2,
-    title: '5 סביבונים מסתובבים',
+    title: 'אתגר הסביבונים',
     instructions: [
       'סובבו 5 סביבונים בבת אחת, וצלמו אותם כשכל החמישה עומדים או מסתובבים יחד.',
     ],
@@ -78,7 +78,7 @@ const Map<int, PhotoStationContent> photoStations = {
   ),
   3: PhotoStationContent(
     id: 3,
-    title: 'מגדל 44 כוסות',
+    title: 'מגדל הכוסות',
     instructions: [
       'בנו מגדל מ-44 כוסות – כמספר הנרות שמדליקים בכל לילות חנוכה – וצלמו אותו כשהוא עומד.',
     ],
@@ -92,7 +92,7 @@ const Map<int, PhotoStationContent> photoStations = {
   ),
   4: PhotoStationContent(
     id: 4,
-    title: 'חנוכייה עם מקלות סושי',
+    title: 'אתגר מקלות הסושי',
     instructions: [],
     steps: [
       'גשו פיזית לתחנת החנוכייה ומקלות הסושי.',
@@ -108,7 +108,7 @@ const Map<int, PhotoStationContent> photoStations = {
   ),
   6: PhotoStationContent(
     id: 6,
-    title: 'נר קשור בתוך בקבוק',
+    title: 'נר בבקבוק',
     instructions: [
       'קשרו נר לחוט שאחד מחברי הקבוצה מחזיק, השחילו אותו לתוך בקבוק בלי לגעת בדפנות, וצלמו את הנר כשהוא תלוי בתוך הבקבוק.',
     ],

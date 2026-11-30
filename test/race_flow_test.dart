@@ -45,7 +45,7 @@ void main() {
     expect(state.phase, GamePhase.ready);
     expect(find.text('ברוכים הבאים למרוץ החנוכה!'), findsOneWidget);
     expect(
-      find.text('תחנה 4 – חנוכייה עם מקלות סושי'),
+      find.text('אתגר מקלות הסושי'),
       findsOneWidget,
       reason: 'first physical station',
     );

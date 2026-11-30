@@ -42,7 +42,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(state.adminMode, isTrue);
 
-    final chip = find.widgetWithText(ChoiceChip, 'תחנה 3');
+    final chip = find.widgetWithText(ChoiceChip, 'מגדל הכוסות (3)');
     await tester.ensureVisible(chip);
     await tester.pumpAndSettle();
     await tester.tap(chip);
@@ -61,9 +61,7 @@ void main() {
     expect(state.phase, GamePhase.transition);
     // route from 3: [3, 6, 4, 1, 2, 7, 5]
     expect(
-      find.text(
-        'היעד הבא שלכם: תחנה 6 – נר קשור בתוך בקבוק — גשו לתחנה הפיזית!',
-      ),
+      find.text('היעד הבא שלכם: נר בבקבוק — גשו לתחנה הפיזית!'),
       findsOneWidget,
     );
     await tester.tap(find.text('המשך לתחנה הבאה'));

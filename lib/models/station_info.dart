@@ -3,17 +3,21 @@ import '../data/station7_questions.dart';
 import '../data/station_content.dart';
 
 /// Display metadata for each station (SPEC §6).
+///
+/// Players only ever see [title], the station's catchy name: teams visit the
+/// stations in a circular order, so numbers like "תחנה 4" would confuse.
+/// The numeric [id] stays internal (routing, storage, QR codes) and is shown
+/// only in Admin Mode via [adminLabel].
 class StationInfo {
   const StationInfo({required this.id, required this.title});
 
   final int id;
+
+  /// Player-facing name, e.g. "אתגר מקלות הסושי".
   final String title;
 
-  /// e.g. "תחנה 3".
-  String get label => 'תחנה $id';
-
-  /// e.g. "תחנה 3 – מגדל 44 כוסות" (used for directions).
-  String get fullName => '$label – $title';
+  /// Admin-only label with the number, e.g. "אתגר מקלות הסושי (4)".
+  String get adminLabel => '$title ($id)';
 
   static final Map<int, StationInfo> all = {
     1: const StationInfo(id: 1, title: station1Title),
@@ -23,6 +27,5 @@ class StationInfo {
     7: const StationInfo(id: 7, title: station7Title),
   };
 
-  static StationInfo of(int id) =>
-      all[id] ?? StationInfo(id: id, title: 'תחנה $id');
+  static StationInfo of(int id) => all[id] ?? StationInfo(id: id, title: '$id');
 }

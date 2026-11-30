@@ -53,7 +53,7 @@ class StationTransitionScreen extends StatelessWidget {
                   Text(
                     done == null
                         ? 'כל הכבוד!'
-                        : 'כל הכבוד! עברתם את ${StationInfo.of(done).fullName}',
+                        : 'כל הכבוד! עברתם את ${StationInfo.of(done).title}',
                     textAlign: TextAlign.center,
                     style: textTheme.headlineSmall?.copyWith(
                       color: AppColors.blue,
@@ -82,7 +82,7 @@ class StationTransitionScreen extends StatelessWidget {
                               headingToFinal || next == null
                                   ? finalLegMessage
                                   : 'היעד הבא שלכם: '
-                                        '${StationInfo.of(next).fullName}'
+                                        '${StationInfo.of(next).title}'
                                         ' — גשו לתחנה הפיזית!',
                               key: const ValueKey('next-destination'),
                               style: textTheme.titleMedium?.copyWith(

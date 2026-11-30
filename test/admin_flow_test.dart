@@ -14,6 +14,9 @@ Future<void> tapIt(WidgetTester tester, Finder f) async {
   await tester.pumpAndSettle();
 }
 
+Finder appBarTitle(String title) =>
+    find.descendant(of: find.byType(AppBar), matching: find.text(title));
+
 Future<void> openSettings(WidgetTester tester) =>
     tapIt(tester, find.byTooltip('הגדרות'));
 
@@ -53,7 +56,7 @@ void main() {
     await openSettings(tester);
     await unlock(tester, GameState.adminPin);
     expect(state.adminMode, isTrue);
-    await pickDropdown(tester, 'תחנה 4', 'תחנה 2');
+    await pickDropdown(tester, 'אתגר מקלות הסושי (4)', 'אתגר הסביבונים (2)');
     await pickDropdown(tester, 'חנוכה', 'שלהבת');
     await tester.enterText(
       find.widgetWithText(TextField, 'מפתח Gemini API'),
@@ -66,23 +69,29 @@ void main() {
     expect(state.route, [2, 7, 3, 6, 4, 1, 5]);
     // A new team lands on the pre-race Ready screen.
     expect(state.phase, GamePhase.ready);
-    expect(find.text('תחנה 2 – 5 סביבונים מסתובבים'), findsOneWidget);
+    expect(find.text('אתגר הסביבונים'), findsOneWidget);
     await tapIt(tester, find.text('התחל מרוץ!'));
-    expect(find.text('תחנה 2'), findsOneWidget); // on the first station
+    expect(appBarTitle('אתגר הסביבונים'), findsOneWidget); // first station
 
     // Jump to every station via the admin chips.
     for (final id in [1, 2, 3, 4, 5, 6, 7]) {
       await openSettings(tester);
       final step = state.route.indexOf(id);
-      await tapIt(tester, find.text('תחנה $id  ·  ${step + 1}'));
+      // Admin chips show the number: "אתגר מקלות הסושי (4)  ·  1".
+      await tapIt(
+        tester,
+        find.text('${StationInfo.of(id).adminLabel}  ·  ${step + 1}'),
+      );
       expect(state.currentStation, id, reason: 'jump to $id');
-      expect(find.text(StationInfo.of(id).label), findsOneWidget);
+      // Players see only the catchy name, never "תחנה <n>".
+      expect(appBarTitle(StationInfo.of(id).title), findsOneWidget);
+      expect(find.textContaining(RegExp(r'תחנה \d')), findsNothing);
       expect(find.text('אישור מדריך (סריקת QR)'), findsOneWidget);
     }
 
     // Simulate Guide Pass from the admin panel (on station 7, step 2).
     await openSettings(tester);
-    await tapIt(tester, find.text('תחנה 7  ·  2'));
+    await tapIt(tester, find.text('באנו חושך לגרש (7)  ·  2'));
     await openSettings(tester);
     await tapIt(tester, find.text('סימולציית אישור מדריך'));
     expect(state.phase, GamePhase.transition);

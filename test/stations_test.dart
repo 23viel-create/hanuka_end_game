@@ -6,6 +6,7 @@ import 'helpers.dart';
 
 import 'package:hanukkah_hunt/data/station5_riddle.dart';
 import 'package:hanukkah_hunt/data/station7_questions.dart';
+import 'package:hanukkah_hunt/models/station_info.dart';
 import 'package:hanukkah_hunt/screens/run_to_guide_screen.dart';
 import 'package:hanukkah_hunt/screens/stations/station_5_screen.dart';
 import 'package:hanukkah_hunt/state/game_state.dart';
@@ -43,6 +44,40 @@ void main() {
       }
       expect(station5Riddle.trimRight().endsWith(station5Hint), isTrue);
       expect(station5Hint, 'תזכרו שמותר להשתמש רק בשמש');
+    });
+
+    test('catchy player-facing names; numbers only in admin labels', () {
+      const names = {
+        1: 'צייד האותיות',
+        2: 'אתגר הסביבונים',
+        3: 'מגדל הכוסות',
+        4: 'אתגר מקלות הסושי',
+        5: 'המילה הסודית',
+        6: 'נר בבקבוק',
+        7: 'באנו חושך לגרש',
+      };
+      for (final e in names.entries) {
+        expect(StationInfo.of(e.key).title, e.value);
+        expect(StationInfo.of(e.key).adminLabel, '${e.value} (${e.key})');
+      }
+    });
+
+    test('station 5 instruction text', () {
+      expect(
+        station5Riddle,
+        contains(
+          'ועכשיו תורכם! קיבלתם מהמדריך חבילה של 15 קלפים עם אותיות. '
+          'בעזרת האותיות שבקלפים תוכלו להרכיב מילה סודית אחת מתוך הסיפור '
+          'שלמעלה. הרכיבו את המילה, הקלידו אותה למטה, ולאחר מכן סרקו את '
+          'הברקוד של הקלף הנכון.\nתזכרו שמותר להשתמש רק בשמש',
+        ),
+      );
+      // Story untouched.
+      expect(
+        station5Riddle,
+        startsWith('לפני יותר מאלפיים שנה, יצאו המכבים למלחמה על חירות ישראל'),
+      );
+      expect(Station5Screen.guideCallout, contains('15 קלפי האותיות'));
     });
 
     test('quiz has 10 valid questions', () {
@@ -99,7 +134,7 @@ void main() {
   group('photo station (2)', () {
     testWidgets('pass → transition screen → next station', (tester) async {
       final state = await pumpAt(tester, station: 2);
-      expect(find.text('5 סביבונים מסתובבים'), findsOneWidget);
+      expect(find.text('אתגר הסביבונים'), findsWidgets);
       // Numbered physical steps are shown.
       expect(find.text('גשו לתחנה הפיזית ובצעו את המשימה.'), findsOneWidget);
       await tapText(tester, 'צלמו תמונה');
@@ -107,12 +142,9 @@ void main() {
       // AI pass → celebratory transition with directions (route from 4:
       // 4,1,2,7,3,6,5).
       expect(state.phase, GamePhase.transition);
+      expect(find.text('כל הכבוד! עברתם את אתגר הסביבונים'), findsOneWidget);
       expect(
-        find.text('כל הכבוד! עברתם את תחנה 2 – 5 סביבונים מסתובבים'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('היעד הבא שלכם: תחנה 7 – באנו חושך לגרש — גשו לתחנה הפיזית!'),
+        find.text('היעד הבא שלכם: באנו חושך לגרש — גשו לתחנה הפיזית!'),
         findsOneWidget,
       );
       await tapText(tester, 'המשך לתחנה הבאה');
@@ -348,7 +380,10 @@ void main() {
       await pumpAt(tester, station: 5);
       final callout = find.text(Station5Screen.guideCallout);
       expect(callout, findsOneWidget);
-      final riddleTitle = find.text('חידת השמש והברקודים');
+      final riddleTitle = find.descendant(
+        of: find.byType(Card),
+        matching: find.text('המילה הסודית'),
+      );
       expect(
         tester.getRect(callout).bottom,
         lessThan(tester.getRect(riddleTitle).top),

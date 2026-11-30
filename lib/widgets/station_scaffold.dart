@@ -31,7 +31,7 @@ class StationScaffold extends StatelessWidget {
     final info = StationInfo.of(stationId);
     return Scaffold(
       appBar: AppBar(
-        title: Text(info.label),
+        title: Text(info.title),
         automaticallyImplyLeading: false,
         actions: const [SettingsButton()],
       ),

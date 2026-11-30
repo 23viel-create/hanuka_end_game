@@ -279,7 +279,9 @@ class _AdminPanel extends StatelessWidget {
                         .indexed)
                   ChoiceChip(
                     label: Text(
-                      hasStarted ? 'תחנה $id  ·  ${i + 1}' : 'תחנה $id',
+                      hasStarted
+                          ? '${StationInfo.of(id).adminLabel}  ·  ${i + 1}'
+                          : StationInfo.of(id).adminLabel,
                     ),
                     selected: state.currentStation == id,
                     onSelected: (_) =>
@@ -449,7 +451,10 @@ class _StatusTableState extends State<_StatusTable> {
       ('תחנת התחלה', s.startStation?.toString() ?? '—'),
       ('מסלול', s.route.isEmpty ? '—' : s.route.join(' ← ')),
       ('שלב נוכחי', '${s.currentStepIndex} (${s.currentStepIndex + 1}/7)'),
-      ('תחנה נוכחית', current == null ? '—' : StationInfo.of(current).title),
+      (
+        'תחנה נוכחית',
+        current == null ? '—' : StationInfo.of(current).adminLabel,
+      ),
       ('מסך נוכחי', _phaseLabel(s.phase)),
       (
         'זמן מרוץ',
@@ -572,6 +577,8 @@ class _TeamEditorState extends State<_TeamEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DropdownButtonFormField<int>(
+          // Long station names must shrink, not overflow, on small phones.
+          isExpanded: true,
           initialValue: _start,
           decoration: const InputDecoration(
             labelText: 'תחנת התחלה',
@@ -579,12 +586,19 @@ class _TeamEditorState extends State<_TeamEditor> {
           ),
           items: [
             for (final id in GameState.circularOrder)
-              DropdownMenuItem(value: id, child: Text('תחנה $id')),
+              DropdownMenuItem(
+                value: id,
+                child: Text(
+                  StationInfo.of(id).adminLabel,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
           ],
           onChanged: (v) => setState(() => _start = v ?? _start),
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
+          isExpanded: true,
           initialValue: _word,
           decoration: const InputDecoration(
             labelText: 'מילת קבוצה (לתחנה 5)',
