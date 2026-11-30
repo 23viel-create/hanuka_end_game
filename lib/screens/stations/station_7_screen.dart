@@ -104,13 +104,29 @@ class _Station7ScreenState extends State<Station7Screen>
   }
 
   Widget _buildPhaseA(BuildContext context) {
-    // Distinct keys so Phase B doesn't inherit Phase A's scroll offset (the
-    // start button sits at the bottom of a long page).
+    // Distinct keys so Phase B doesn't inherit Phase A's scroll offset.
     return ListView(
       key: const ValueKey('phase-a'),
       // No horizontal padding here: the image spans the full screen width.
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      padding: const EdgeInsets.only(top: 8, bottom: 16),
       children: [
+        // The image comes first so players see it immediately, without
+        // scrolling, at any font scale. Full width, BoxFit.contain and no
+        // clipping: every detail stays visible for the memory questions.
+        AspectRatio(
+          key: const ValueKey('station7-image'),
+          aspectRatio: station7ImageAspectRatio,
+          child: Image.asset(
+            station7ImageAsset,
+            fit: BoxFit.contain,
+            semanticLabel: 'תמונת חנוכה לזיכרון',
+            errorBuilder: (_, _, _) => const ColoredBox(
+              color: AppColors.blue,
+              child: Icon(Icons.image, color: Colors.white, size: 64),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 16),
           child: InstructionCard(
@@ -121,23 +137,6 @@ class _Station7ScreenState extends State<Station7Screen>
               'ענו נכון על 3 שאלות ברצף, 10 שניות לכל שאלה.',
               'טעות או סוף הזמן – חוזרים לתמונה.',
             ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        // Full width, BoxFit.contain and no clipping: every item in the
-        // picture stays visible, since the questions are about its details.
-        Image.asset(
-          station7ImageAsset,
-          key: const ValueKey('station7-image'),
-          width: double.infinity,
-          fit: BoxFit.contain,
-          semanticLabel: 'תמונת חנוכה לזיכרון',
-          errorBuilder: (_, _, _) => const AspectRatio(
-            aspectRatio: 4 / 3,
-            child: ColoredBox(
-              color: AppColors.blue,
-              child: Icon(Icons.image, color: Colors.white, size: 64),
-            ),
           ),
         ),
         const SizedBox(height: 16),

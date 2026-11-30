@@ -11,6 +11,12 @@ library;
 
 const String station7Title = 'באנו חושך לגרש';
 const String station7ImageAsset = 'assets/images/hanukkah_quiz.jpg';
+
+/// Width / height of the image (1200×896). Space is reserved up front so the
+/// page doesn't jump when the picture finishes decoding. If you swap in an
+/// image with another shape, update this; BoxFit.contain still shows all of
+/// it either way.
+const double station7ImageAspectRatio = 1200 / 896;
 const int station7QuestionsPerRound = 3;
 const Duration station7TimePerQuestion = Duration(seconds: 10);
 
