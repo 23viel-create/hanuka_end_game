@@ -173,6 +173,10 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A guide's `GUIDE|PASS` override: completes the current station
+  /// regardless of its state and advances (SPEC §3).
+  Future<void> applyGuidePass() => completeCurrentStation();
+
   // ---------------------------------------------------------------------------
   // Station 1 in-progress data
   // ---------------------------------------------------------------------------
@@ -278,9 +282,10 @@ class GameState extends ChangeNotifier {
     }
   }
 
-  Future<void> adminCompleteCurrentStation() async {
+  /// Admin "Simulate Guide Pass": identical effect to scanning GUIDE|PASS.
+  Future<void> adminSimulateGuidePass() async {
     _requireAdmin();
-    await completeCurrentStation();
+    await applyGuidePass();
   }
 
   Future<void> adminFinishGame() async {

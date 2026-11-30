@@ -1,0 +1,50 @@
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
+
+/// A captured photo, already downscaled/compressed for Gemini.
+class CapturedImage {
+  const CapturedImage({required this.path, required this.bytes});
+
+  /// Local file path (persist this to restore in-progress stations).
+  final String path;
+  final Uint8List bytes;
+}
+
+/// Wraps image_picker with the SPEC §4 preprocessing:
+/// max width 1024px, JPEG quality 75.
+class ImageCaptureService {
+  ImageCaptureService({ImagePicker? picker})
+    : _picker = picker ?? ImagePicker();
+
+  static const double maxWidth = 1024;
+  static const int imageQuality = 75;
+
+  final ImagePicker _picker;
+
+  /// Opens the camera (or gallery) and returns the compressed image, or null
+  /// if the user cancelled.
+  Future<CapturedImage?> capture({
+    ImageSource source = ImageSource.camera,
+  }) async {
+    final file = await _picker.pickImage(
+      source: source,
+      maxWidth: maxWidth,
+      imageQuality: imageQuality,
+      preferredCameraDevice: CameraDevice.rear,
+    );
+    return file == null ? null : _read(file);
+  }
+
+  /// Android may kill the app while the camera activity is open. Call this on
+  /// startup of a photo station to recover a photo taken just before that.
+  Future<CapturedImage?> retrieveLostImage() async {
+    final response = await _picker.retrieveLostData();
+    if (response.isEmpty) return null;
+    final file = response.file ?? response.files?.firstOrNull;
+    return file == null ? null : _read(file);
+  }
+
+  static Future<CapturedImage> _read(XFile file) async =>
+      CapturedImage(path: file.path, bytes: await file.readAsBytes());
+}

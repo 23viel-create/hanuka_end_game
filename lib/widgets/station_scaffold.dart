@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/station_info.dart';
 import '../state/game_state.dart';
 import '../theme.dart';
+import 'guide_pass_button.dart';
 import 'settings_button.dart';
 
 /// Shared chrome for every station: title, step progress, settings access.
@@ -12,10 +13,14 @@ class StationScaffold extends StatelessWidget {
     super.key,
     required this.stationId,
     required this.body,
+    this.onGuidePass,
   });
 
   final int stationId;
   final Widget body;
+
+  /// Optional cleanup run before a guide override completes the station.
+  final Future<void> Function()? onGuidePass;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +54,10 @@ class StationScaffold extends StatelessWidget {
               ),
             ),
             Expanded(child: body),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Center(child: GuidePassButton(onPassed: onGuidePass)),
+            ),
           ],
         ),
       ),
@@ -94,13 +103,6 @@ class StationPlaceholderBody extends StatelessWidget {
               info.placeholderDescription,
               textAlign: TextAlign.center,
               style: textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 32),
-            OutlinedButton.icon(
-              onPressed: () =>
-                  context.read<GameState>().completeCurrentStation(),
-              icon: const Icon(Icons.check),
-              label: const Text('השלמת תחנה (זמני)'),
             ),
           ],
         ),

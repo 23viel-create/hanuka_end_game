@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/station_info.dart';
+import '../services/gemini_service.dart';
 import '../state/game_state.dart';
 import '../theme.dart';
 
@@ -307,11 +308,11 @@ class _AdminPanel extends StatelessWidget {
                   onPressed: hasStarted && !state.isFinished
                       ? () => _actAndReturn(
                           context,
-                          (s) => s.adminCompleteCurrentStation(),
+                          (s) => s.adminSimulateGuidePass(),
                         )
                       : null,
-                  icon: const Icon(Icons.skip_previous),
-                  label: const Text('השלמת התחנה הנוכחית'),
+                  icon: const Icon(Icons.verified_user_outlined),
+                  label: const Text('סימולציית מעבר מדריך (GUIDE|PASS)'),
                 ),
                 OutlinedButton.icon(
                   onPressed: hasStarted && !state.isFinished
@@ -333,6 +334,10 @@ class _AdminPanel extends StatelessWidget {
               ),
               state: state,
             ),
+            const SizedBox(height: 16),
+
+            const SizedBox(height: 8),
+            _ApiKeyCheckButton(apiKey: state.apiKey),
             const SizedBox(height: 16),
 
             // --- Data ------------------------------------------------------
@@ -557,6 +562,70 @@ class _TeamEditorState extends State<_TeamEditor> {
             hasStarted ? 'שמירת נתוני קבוצה' : 'התחלת משחק עם נתונים אלה',
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Admin diagnostic: verifies the team's Gemini API key with a tiny request.
+class _ApiKeyCheckButton extends StatefulWidget {
+  const _ApiKeyCheckButton({required this.apiKey});
+
+  final String apiKey;
+
+  @override
+  State<_ApiKeyCheckButton> createState() => _ApiKeyCheckButtonState();
+}
+
+class _ApiKeyCheckButtonState extends State<_ApiKeyCheckButton> {
+  bool _busy = false;
+  String? _result;
+  bool _ok = false;
+
+  Future<void> _check() async {
+    setState(() {
+      _busy = true;
+      _result = null;
+    });
+    final service = GeminiService(apiKey: widget.apiKey, maxAttempts: 1);
+    try {
+      await service.checkApiKey();
+      _ok = true;
+      _result = 'המפתח תקין והשירות זמין';
+    } on GeminiException catch (e) {
+      _ok = false;
+      _result = '${e.messageHe}\n${e.details ?? ''}'.trim();
+    } finally {
+      service.close();
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton.icon(
+          onPressed: _busy || widget.apiKey.isEmpty ? null : _check,
+          icon: _busy
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.network_check),
+          label: const Text('בדיקת מפתח Gemini'),
+        ),
+        if (_result != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              _result!,
+              style: TextStyle(
+                color: _ok ? Colors.green.shade800 : Colors.red.shade800,
+              ),
+            ),
+          ),
       ],
     );
   }
