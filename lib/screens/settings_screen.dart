@@ -331,7 +331,7 @@ class _AdminPanel extends StatelessWidget {
                         )
                       : null,
                   icon: const Icon(Icons.verified_user_outlined),
-                  label: const Text('סימולציית מעבר מדריך (GUIDE|PASS)'),
+                  label: const Text('סימולציית אישור מדריך'),
                 ),
               ],
             ),
@@ -474,7 +474,7 @@ class _StatusTableState extends State<_StatusTable> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         SizedBox(
-          width: 110,
+          width: 130,
           child: Text(
             label,
             style: const TextStyle(fontWeight: FontWeight.w600),

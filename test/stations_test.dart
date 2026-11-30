@@ -1,121 +1,14 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers.dart';
+
 import 'package:hanukkah_hunt/data/station5_riddle.dart';
 import 'package:hanukkah_hunt/data/station7_questions.dart';
-import 'package:hanukkah_hunt/main.dart';
 import 'package:hanukkah_hunt/screens/stations/station_5_screen.dart';
-import 'package:hanukkah_hunt/services/gemini_service.dart';
-import 'package:hanukkah_hunt/services/image_capture_service.dart';
-import 'package:hanukkah_hunt/services/station_services.dart';
 import 'package:hanukkah_hunt/state/game_state.dart';
 import 'package:hanukkah_hunt/utils/hebrew.dart';
-import 'package:image_picker/image_picker.dart' show ImageSource;
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-// 1x1 transparent PNG so Image.memory can decode it.
-final _png = base64Decode(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-);
-
-class FakeCapture extends ImageCaptureService {
-  int captures = 0;
-
-  @override
-  Future<CapturedImage?> capture({
-    ImageSource source = ImageSource.camera,
-  }) async {
-    captures++;
-    return CapturedImage(path: '/fake/photo$captures.jpg', bytes: _png);
-  }
-
-  @override
-  Future<CapturedImage?> retrieveLostImage() async => null;
-}
-
-/// Gemini stub: replies with [verdicts] in order.
-class GeminiStub {
-  GeminiStub(this.verdicts);
-  final List<String> verdicts;
-  int calls = 0;
-
-  GeminiService create(String apiKey) => GeminiService(
-    apiKey: apiKey,
-    client: MockClient((http.Request req) async {
-      final text = verdicts[calls++ % verdicts.length];
-      if (text.startsWith('HTTP ')) {
-        return http.Response('error', int.parse(text.substring(5)));
-      }
-      return http.Response(
-        jsonEncode({
-          'candidates': [
-            {
-              'content': {
-                'parts': [
-                  {'text': text},
-                ],
-              },
-            },
-          ],
-        }),
-        200,
-        headers: {'content-type': 'application/json; charset=utf-8'},
-      );
-    }),
-  );
-}
-
-const _pass = '{"confidence": 90, "passed": true, "reason": "נראה מצוין"}';
-const _fail =
-    '{"confidence": 20, "passed": false, "reason": "רואים רק 3 סביבונים"}';
-
-Future<GameState> pumpAt(
-  WidgetTester tester, {
-  required int station,
-  GeminiStub? gemini,
-  FakeCapture? capture,
-  String groupWord = 'מכבים',
-}) async {
-  tester.view.physicalSize = const Size(1080, 2400);
-  tester.view.devicePixelRatio = 2.5;
-  addTearDown(tester.view.reset);
-
-  late GameState state;
-  await tester.runAsync(() async {
-    state = await GameState.load();
-    state.unlockAdmin(GameState.adminPin);
-    await state.startGame(startStation: 4, groupWord: groupWord, apiKey: 'KEY');
-    await state.adminJumpToStation(station);
-    state.lockAdmin();
-  });
-  final stub = gemini ?? GeminiStub([_pass]);
-  final cap = capture ?? FakeCapture();
-  await tester.pumpWidget(
-    MultiProvider(
-      providers: [
-        ChangeNotifierProvider<GameState>.value(value: state),
-        Provider<StationServices?>.value(
-          value: StationServices(gemini: stub.create, capture: () => cap),
-        ),
-      ],
-      child: const HanukkahHuntApp(),
-    ),
-  );
-  await tester.pumpAndSettle();
-  return state;
-}
-
-Future<void> tapText(WidgetTester tester, String text) async {
-  final f = find.text(text).first;
-  await tester.ensureVisible(f);
-  await tester.pumpAndSettle();
-  await tester.tap(f);
-  await tester.pumpAndSettle();
-}
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -163,7 +56,7 @@ void main() {
   });
 
   group('photo station (2)', () {
-    testWidgets('pass → success → next station', (tester) async {
+    testWidgets('verdictPass → success → next station', (tester) async {
       final state = await pumpAt(tester, station: 2);
       expect(find.text('5 סביבונים מסתובבים'), findsOneWidget);
       await tapText(tester, 'צלמו תמונה');
@@ -172,8 +65,10 @@ void main() {
       expect(state.currentStation, 7); // route from 4: 4,1,2,7,...
     });
 
-    testWidgets('fail shows reason, retry and guide override', (tester) async {
-      final gemini = GeminiStub([_fail, _pass]);
+    testWidgets('verdictFail shows reason, retry and guide override', (
+      tester,
+    ) async {
+      final gemini = GeminiStub([verdictFail, verdictPass]);
       final capture = FakeCapture();
       final state = await pumpAt(
         tester,
@@ -195,8 +90,8 @@ void main() {
 
     testWidgets('server error: retry resends the same photo', (tester) async {
       final capture = FakeCapture();
-      // maxAttempts is 2, so two 503s make the first check fail.
-      final gemini = GeminiStub(['HTTP 503', 'HTTP 503', _pass]);
+      // maxAttempts is 2, so two 503s make the first check verdictFail.
+      final gemini = GeminiStub(['HTTP 503', 'HTTP 503', verdictPass]);
       await pumpAt(tester, station: 6, capture: capture, gemini: gemini);
       await tapText(tester, 'צלמו תמונה');
       expect(
@@ -211,8 +106,10 @@ void main() {
   });
 
   group('station 1', () {
-    testWidgets('local letter check, then AI pass for a slot', (tester) async {
-      final gemini = GeminiStub([_pass]);
+    testWidgets('local letter check, then AI verdictPass for a slot', (
+      tester,
+    ) async {
+      final gemini = GeminiStub([verdictPass]);
       final state = await pumpAt(tester, station: 1, gemini: gemini);
       expect(find.text('אושרו 0 מתוך 5'), findsOneWidget);
 

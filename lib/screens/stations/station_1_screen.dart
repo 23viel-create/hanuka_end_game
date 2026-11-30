@@ -66,7 +66,15 @@ class _Station1ScreenState extends State<Station1Screen> {
 
   GameState get _state => context.read<GameState>();
 
-  GeminiService get _service => _gemini ??= _services.gemini(_state.apiKey);
+  /// Recreated if an admin changes the API key while on this station.
+  GeminiService get _service {
+    final key = _state.apiKey;
+    if (_gemini?.apiKey != key) {
+      _gemini?.close();
+      _gemini = _services.gemini(key);
+    }
+    return _gemini!;
+  }
 
   /// If Android killed the app while the camera was open, attach the
   /// recovered photo to the slot that was being captured.
@@ -310,7 +318,7 @@ class _LetterSlot extends StatelessWidget {
               enabled: !locked,
               textInputAction: TextInputAction.done,
               decoration: InputDecoration(
-                labelText: 'מה צילמתם? (מילה שמתחילה ב-$letter)',
+                labelText: 'שם החפץ (מתחיל ב-$letter)',
                 border: const OutlineInputBorder(),
                 isDense: true,
               ),

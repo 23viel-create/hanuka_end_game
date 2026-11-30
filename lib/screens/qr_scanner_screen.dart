@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
+import '../services/camera_gate.dart';
 import '../services/qr_parser.dart';
 import '../state/game_state.dart';
 import '../theme.dart';
@@ -18,8 +19,8 @@ Future<T?> scanQr<T extends QrPayload>(
   required String title,
   required String instructions,
   String? Function(T payload)? validate,
-}) {
-  return Navigator.of(context).push<T>(
+}) async {
+  final result = await Navigator.of(context).push<T>(
     MaterialPageRoute(
       fullscreenDialog: true,
       builder: (_) => QrScannerScreen<T>(
@@ -29,6 +30,10 @@ Future<T?> scanQr<T extends QrPayload>(
       ),
     ),
   );
+  // Don't hand control back until the scanner's camera is released, so a
+  // following image_picker capture never competes for the camera.
+  await CameraGate.waitUntilReleased();
+  return result;
 }
 
 class QrScannerScreen<T extends QrPayload> extends StatefulWidget {
@@ -102,7 +107,8 @@ class _QrScannerScreenState<T extends QrPayload>
     _errorTimer?.cancel();
     unawaited(_subscription?.cancel());
     _subscription = null;
-    unawaited(_controller.dispose());
+    // dispose() stops the camera and releases the platform session.
+    CameraGate.track(_controller.dispose());
     super.dispose();
   }
 
@@ -128,7 +134,7 @@ class _QrScannerScreenState<T extends QrPayload>
       return false;
     }
     _done = true;
-    unawaited(_controller.stop());
+    CameraGate.track(_controller.stop());
     Navigator.of(context).pop(payload as T);
     return true;
   }
@@ -156,74 +162,81 @@ class _QrScannerScreenState<T extends QrPayload>
   @override
   Widget build(BuildContext context) {
     final adminMode = context.select<GameState, bool>((s) => s.adminMode);
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        title: Text(widget.title),
-        actions: [
-          ValueListenableBuilder<MobileScannerState>(
-            valueListenable: _controller,
-            builder: (context, state, _) {
-              if (state.torchState == TorchState.unavailable) {
-                return const SizedBox.shrink();
-              }
-              final on = state.torchState == TorchState.on;
-              return IconButton(
-                tooltip: on ? 'כיבוי פנס' : 'הדלקת פנס',
-                icon: Icon(on ? Icons.flash_on : Icons.flash_off),
-                onPressed: _controller.toggleTorch,
-              );
-            },
-          ),
-          // Typing a code is an admin-only testing aid, so players can't
-          // simply type GUIDE|PASS.
-          if (adminMode)
-            IconButton(
-              tooltip: 'הקלדת קוד ידנית',
-              icon: const Icon(Icons.keyboard),
-              onPressed: _manualEntry,
+    return PopScope(
+      // Back button / gesture: stop the camera right away (dispose only runs
+      // after the exit animation) so the caller gets a released camera.
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop && !_done) CameraGate.track(_controller.stop());
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          title: Text(widget.title),
+          actions: [
+            ValueListenableBuilder<MobileScannerState>(
+              valueListenable: _controller,
+              builder: (context, state, _) {
+                if (state.torchState == TorchState.unavailable) {
+                  return const SizedBox.shrink();
+                }
+                final on = state.torchState == TorchState.on;
+                return IconButton(
+                  tooltip: on ? 'כיבוי פנס' : 'הדלקת פנס',
+                  icon: Icon(on ? Icons.flash_on : Icons.flash_off),
+                  onPressed: _controller.toggleTorch,
+                );
+              },
             ),
-        ],
-      ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final side = constraints.biggest.shortestSide * 0.7;
-          final scanWindow = Rect.fromCenter(
-            center: constraints.biggest.center(Offset.zero),
-            width: side,
-            height: side,
-          );
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              MobileScanner(
-                controller: _controller,
-                scanWindow: scanWindow,
-                errorBuilder: (context, error) =>
-                    _ScannerError(error: error, onRetry: _start),
+            // Typing a code is an admin-only testing aid, so players can't
+            // simply type GUIDE|PASS.
+            if (adminMode)
+              IconButton(
+                tooltip: 'הקלדת קוד ידנית',
+                icon: const Icon(Icons.keyboard),
+                onPressed: _manualEntry,
               ),
-              IgnorePointer(
-                child: CustomPaint(painter: _ScanWindowPainter(scanWindow)),
-              ),
-              Positioned(
-                top: 16,
-                left: 16,
-                right: 16,
-                child: _Banner(
-                  text: widget.instructions,
-                  color: Colors.black54,
+          ],
+        ),
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final side = constraints.biggest.shortestSide * 0.7;
+            final scanWindow = Rect.fromCenter(
+              center: constraints.biggest.center(Offset.zero),
+              width: side,
+              height: side,
+            );
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                MobileScanner(
+                  controller: _controller,
+                  scanWindow: scanWindow,
+                  errorBuilder: (context, error) =>
+                      _ScannerError(error: error, onRetry: _start),
                 ),
-              ),
-              if (_error != null)
+                IgnorePointer(
+                  child: CustomPaint(painter: _ScanWindowPainter(scanWindow)),
+                ),
                 Positioned(
-                  bottom: 32,
+                  top: 16,
                   left: 16,
                   right: 16,
-                  child: _Banner(text: _error!, color: Colors.red.shade700),
+                  child: _Banner(
+                    text: widget.instructions,
+                    color: Colors.black54,
+                  ),
                 ),
-            ],
-          );
-        },
+                if (_error != null)
+                  Positioned(
+                    bottom: 32,
+                    left: 16,
+                    right: 16,
+                    child: _Banner(text: _error!, color: Colors.red.shade700),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

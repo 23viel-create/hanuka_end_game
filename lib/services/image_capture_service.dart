@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
 
+import 'camera_gate.dart';
+
 /// A captured photo, already downscaled/compressed for Gemini.
 class CapturedImage {
   const CapturedImage({required this.path, required this.bytes});
@@ -27,6 +29,8 @@ class ImageCaptureService {
   Future<CapturedImage?> capture({
     ImageSource source = ImageSource.camera,
   }) async {
+    // Make sure the QR scanner has fully released the camera first.
+    await CameraGate.waitUntilReleased();
     final file = await _picker.pickImage(
       source: source,
       maxWidth: maxWidth,

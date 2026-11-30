@@ -50,8 +50,15 @@ class _PhotoVerificationStationState extends State<PhotoVerificationStation> {
     super.dispose();
   }
 
-  GeminiService get _service =>
-      _gemini ??= _services.gemini(context.read<GameState>().apiKey);
+  /// Recreated if an admin changes the API key while on this station.
+  GeminiService get _service {
+    final key = context.read<GameState>().apiKey;
+    if (_gemini?.apiKey != key) {
+      _gemini?.close();
+      _gemini = _services.gemini(key);
+    }
+    return _gemini!;
+  }
 
   Future<void> _recoverLostPhoto() async {
     try {

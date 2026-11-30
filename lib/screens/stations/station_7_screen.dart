@@ -104,7 +104,10 @@ class _Station7ScreenState extends State<Station7Screen>
   }
 
   Widget _buildPhaseA(BuildContext context) {
+    // Distinct keys so Phase B doesn't inherit Phase A's scroll offset (the
+    // start button sits at the bottom of a long page).
     return ListView(
+      key: const ValueKey('phase-a'),
       padding: const EdgeInsets.all(16),
       children: [
         const InstructionCard(
@@ -148,6 +151,7 @@ class _Station7ScreenState extends State<Station7Screen>
     final q = round[_index];
     final textTheme = Theme.of(context).textTheme;
     return ListView(
+      key: ValueKey('phase-b-$_index'),
       padding: const EdgeInsets.all(16),
       children: [
         Text(
