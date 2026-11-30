@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../models/station_info.dart';
-import '../state/game_state.dart';
 import '../theme.dart';
 import 'guide_pass_button.dart';
+import 'race_timer.dart';
 import 'settings_button.dart';
 
 /// Shared chrome for every station: title, step progress, settings access.
@@ -30,34 +29,18 @@ class StationScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final info = StationInfo.of(stationId);
-    final step = context.select<GameState, int>((s) => s.currentStepIndex);
     return Scaffold(
       appBar: AppBar(
         title: Text(info.label),
         automaticallyImplyLeading: false,
         actions: const [SettingsButton()],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(6),
-          child: LinearProgressIndicator(
-            value: (step + 1) / GameState.totalSteps,
-            minHeight: 6,
-            color: AppColors.gold,
-            backgroundColor: Colors.white24,
-          ),
-        ),
       ),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Text(
-                'שלב ${step + 1} מתוך ${GameState.totalSteps}',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-            ),
+            // Step progress + live race clock.
+            const RaceHeader(),
             Expanded(child: body),
             if (showGuideButton)
               Padding(
@@ -71,16 +54,22 @@ class StationScaffold extends StatelessWidget {
   }
 }
 
-/// Title + bullet instructions card shown at the top of a station.
+/// Title + task description bullets + numbered "what to do" steps.
 class InstructionCard extends StatelessWidget {
   const InstructionCard({
     super.key,
     required this.title,
-    required this.instructions,
+    this.instructions = const [],
+    this.steps = const [],
   });
 
   final String title;
+
+  /// Free-form description bullets (what the task is).
   final List<String> instructions;
+
+  /// Numbered physical steps (1-2-3: where to go and what to do in order).
+  final List<String> steps;
 
   @override
   Widget build(BuildContext context) {
@@ -118,6 +107,45 @@ class InstructionCard extends StatelessWidget {
                   ],
                 ),
               ),
+            if (steps.isNotEmpty) ...[
+              if (instructions.isNotEmpty) const SizedBox(height: 10),
+              Text(
+                'מה עושים?',
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.blue,
+                ),
+              ),
+              const SizedBox(height: 6),
+              for (final (i, step) in steps.indexed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        margin: const EdgeInsetsDirectional.only(end: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.gold,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${i + 1}',
+                          style: textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                      ),
+                      Expanded(child: Text(step, style: textTheme.bodyLarge)),
+                    ],
+                  ),
+                ),
+            ],
           ],
         ),
       ),

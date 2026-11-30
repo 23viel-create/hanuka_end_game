@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +11,8 @@ import '../../widgets/station_scaffold.dart';
 
 /// Station 7 — באנו חושך לגרש (quiz, no AI).
 /// Phase A: study the image. Phase B: 3 random questions in a row, 10s each.
-/// Any mistake or timeout sends the team back to Phase A.
+/// A correct answer flashes green (700ms) before the next question; a
+/// mistake or timeout shows red feedback and a "חזור לתמונה" button.
 class Station7Screen extends StatefulWidget {
   const Station7Screen({
     super.key,
@@ -29,22 +31,38 @@ class Station7Screen extends StatefulWidget {
   State<Station7Screen> createState() => _Station7ScreenState();
 }
 
+enum _Feedback { none, correct, wrong, timeout }
+
 class _Station7ScreenState extends State<Station7Screen>
     with SingleTickerProviderStateMixin {
+  /// How long a correct answer stays green before the next question.
+  static const Duration correctPause = Duration(milliseconds: 700);
+
+  static const String wrongMessage =
+      'אופס! טעיתם — הסתכלו שוב על התמונה והתחילו מחדש את 3 השאלות';
+  static const String timeoutMessage =
+      'נגמר הזמן! הסתכלו שוב על התמונה והתחילו מחדש את 3 השאלות';
+
   late final Random _random = widget.random ?? Random();
   late final AnimationController _timer =
       AnimationController(vsync: this, duration: station7TimePerQuestion)
         ..addStatusListener((status) {
-          if (status == AnimationStatus.completed) _fail('נגמר הזמן!');
+          if (status == AnimationStatus.completed) _onTimeout();
         });
 
   /// Null while in Phase A.
   List<QuizQuestion>? _round;
   int _index = 0;
+  _Feedback _feedback = _Feedback.none;
+
+  /// The option the team tapped for the current question.
+  int? _tapped;
+  Timer? _advanceTimer;
   bool _done = false;
 
   @override
   void dispose() {
+    _advanceTimer?.cancel();
     _timer.dispose();
     super.dispose();
   }
@@ -54,42 +72,55 @@ class _Station7ScreenState extends State<Station7Screen>
     setState(() {
       _round = pool.take(station7QuestionsPerRound).toList();
       _index = 0;
+      _feedback = _Feedback.none;
+      _tapped = null;
     });
     _timer.forward(from: 0);
   }
 
   void _answer(int option) {
     final round = _round;
-    if (round == null || _done) return;
-    if (option != round[_index].correctIndex) {
-      _fail('תשובה שגויה!');
-      return;
-    }
+    // Locked while feedback is showing (incl. the 700ms success pause).
+    if (round == null || _done || _feedback != _Feedback.none) return;
+    _timer.stop();
+    final correct = option == round[_index].correctIndex;
+    setState(() {
+      _tapped = option;
+      _feedback = correct ? _Feedback.correct : _Feedback.wrong;
+    });
+    if (correct) _advanceTimer = Timer(correctPause, _advance);
+  }
+
+  void _advance() {
+    final round = _round;
+    if (!mounted || round == null) return;
     if (_index + 1 < round.length) {
-      setState(() => _index++);
+      setState(() {
+        _index++;
+        _feedback = _Feedback.none;
+        _tapped = null;
+      });
       _timer.forward(from: 0);
     } else {
-      _timer.stop();
       _done = true;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('כל הכבוד! גירשתם את החושך!')),
-      );
+      // The Transition screen does the celebrating.
       context.read<GameState>().completeCurrentStation();
     }
   }
 
-  void _fail(String message) {
-    if (_round == null || _done) return;
+  void _onTimeout() {
+    if (_round == null || _done || _feedback != _Feedback.none) return;
+    setState(() => _feedback = _Feedback.timeout);
+  }
+
+  void _backToImage() {
+    _advanceTimer?.cancel();
     _timer.stop();
-    setState(() => _round = null);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('$message חוזרים להסתכל בתמונה ומנסים שוב.'),
-          duration: const Duration(seconds: 3),
-        ),
-      );
+    setState(() {
+      _round = null;
+      _feedback = _Feedback.none;
+      _tapped = null;
+    });
   }
 
   @override
@@ -157,14 +188,42 @@ class _Station7ScreenState extends State<Station7Screen>
   Widget _buildPhaseB(BuildContext context, List<QuizQuestion> round) {
     final q = round[_index];
     final textTheme = Theme.of(context).textTheme;
+    final failed =
+        _feedback == _Feedback.wrong || _feedback == _Feedback.timeout;
+    final answeredRight = _index + (_feedback == _Feedback.correct ? 1 : 0);
+
     return ListView(
       key: ValueKey('phase-b-$_index'),
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          'שאלה ${_index + 1} מתוך ${round.length}',
-          textAlign: TextAlign.center,
-          style: textTheme.titleMedium,
+        // Streak: "שאלה X מתוך 3" + one dot per question.
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: Text(
+                'שאלה ${_index + 1} מתוך ${round.length}',
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            for (var i = 0; i < round.length; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Icon(
+                  i < answeredRight
+                      ? Icons.check_circle
+                      : Icons.circle_outlined,
+                  key: ValueKey('streak-$i'),
+                  size: 22,
+                  color: i < answeredRight
+                      ? Colors.green.shade600
+                      : Colors.grey,
+                ),
+              ),
+          ],
         ),
         const SizedBox(height: 8),
         AnimatedBuilder(
@@ -193,7 +252,17 @@ class _Station7ScreenState extends State<Station7Screen>
             );
           },
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        if (failed) ...[
+          _QuizFailurePanel(
+            message: _feedback == _Feedback.timeout
+                ? timeoutMessage
+                : wrongMessage,
+            timeout: _feedback == _Feedback.timeout,
+            onBack: _backToImage,
+          ),
+          const SizedBox(height: 12),
+        ],
         Card(
           margin: EdgeInsets.zero,
           child: Padding(
@@ -211,13 +280,125 @@ class _Station7ScreenState extends State<Station7Screen>
         for (final (i, option) in q.options.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: FilledButton.tonal(
+            child: _OptionButton(
               key: ValueKey('option-$i'),
-              onPressed: () => _answer(i),
-              child: Text(option, textAlign: TextAlign.center),
+              label: option,
+              result: _tapped == i
+                  ? (_feedback == _Feedback.correct
+                        ? _OptionResult.correct
+                        : _feedback == _Feedback.wrong
+                        ? _OptionResult.wrong
+                        : _OptionResult.none)
+                  : _OptionResult.none,
+              onTap: () => _answer(i),
             ),
           ),
       ],
+    );
+  }
+}
+
+enum _OptionResult { none, correct, wrong }
+
+class _OptionButton extends StatelessWidget {
+  const _OptionButton({
+    super.key,
+    required this.label,
+    required this.result,
+    required this.onTap,
+  });
+
+  final String label;
+  final _OptionResult result;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final (Color? bg, Color? fg, IconData? icon) = switch (result) {
+      _OptionResult.correct => (
+        Colors.green.shade600,
+        Colors.white,
+        Icons.check_circle,
+      ),
+      _OptionResult.wrong => (Colors.red.shade600, Colors.white, Icons.cancel),
+      _OptionResult.none => (null, null, null),
+    };
+    return FilledButton.tonal(
+      style: bg == null
+          ? null
+          : FilledButton.styleFrom(backgroundColor: bg, foregroundColor: fg),
+      onPressed: onTap,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (icon != null) ...[Icon(icon), const SizedBox(width: 8)],
+          Flexible(child: Text(label, textAlign: TextAlign.center)),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuizFailurePanel extends StatelessWidget {
+  const _QuizFailurePanel({
+    required this.message,
+    required this.timeout,
+    required this.onBack,
+  });
+
+  final String message;
+  final bool timeout;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Card(
+      key: const ValueKey('quiz-failure'),
+      margin: EdgeInsets.zero,
+      color: Colors.red.shade50,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.red.shade600, width: 2),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  timeout ? Icons.timer_off : Icons.error,
+                  color: Colors.red.shade700,
+                  size: 30,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: textTheme.titleMedium?.copyWith(
+                      color: Colors.red.shade900,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.red.shade700,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: onBack,
+              icon: const Icon(Icons.image),
+              label: const Text('חזור לתמונה'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

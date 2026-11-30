@@ -10,16 +10,32 @@ class PhotoStationContent {
     required this.id,
     required this.title,
     required this.instructions,
+    required this.steps,
     required this.aiTask,
+    this.guideConfirmsAfterSuccess = false,
   });
 
   final int id;
   final String title;
 
-  /// Hebrew instructions shown on the station card (one line per bullet).
+  /// What the task is (bullets on the station card).
   final List<String> instructions;
+
+  /// Numbered physical steps: where to go and what to do, in order.
+  final List<String> steps;
   final String aiTask;
+
+  /// When true, an AI pass does not finish the station by itself: the team
+  /// is sent to the guide, whose GUIDE|PASS completes it (Station 4).
+  final bool guideConfirmsAfterSuccess;
 }
+
+/// Shared numbered steps for the physical photo stations (2, 3, 6).
+const List<String> physicalPhotoSteps = [
+  'גשו לתחנה הפיזית ובצעו את המשימה.',
+  'לאחר שסיימתם, צלמו את התוצאה באפליקציה לאישור ה-AI.',
+  'אם ה-AI לא זיהה או אישר — גשו למדריך שיאשר לכם מעבר לשלב הבא.',
+];
 
 // -----------------------------------------------------------------------------
 // Station 1 — צילום לפי אותיות
@@ -51,9 +67,9 @@ const Map<int, PhotoStationContent> photoStations = {
     id: 2,
     title: '5 סביבונים מסתובבים',
     instructions: [
-      'סובבו 5 סביבונים בבת אחת.',
-      'צלמו אותם כשכל החמישה עומדים או מסתובבים יחד.',
+      'סובבו 5 סביבונים בבת אחת, וצלמו אותם כשכל החמישה עומדים או מסתובבים יחד.',
     ],
+    steps: physicalPhotoSteps,
     aiTask:
         'The photo shows FIVE (5) dreidels (Hanukkah spinning tops) that are '
         'standing upright or spinning at the same moment. Motion blur from '
@@ -64,9 +80,9 @@ const Map<int, PhotoStationContent> photoStations = {
     id: 3,
     title: 'מגדל 44 כוסות',
     instructions: [
-      'בנו מגדל מ-44 כוסות – כמספר הנרות שמדליקים בכל לילות חנוכה.',
-      'צלמו את המגדל השלם כשהוא עומד.',
+      'בנו מגדל מ-44 כוסות – כמספר הנרות שמדליקים בכל לילות חנוכה – וצלמו אותו כשהוא עומד.',
     ],
+    steps: physicalPhotoSteps,
     aiTask:
         'The photo shows a tall, standing tower/pyramid built from many stacked '
         'cups (about 44 cups, the number of candles lit over all eight nights '
@@ -77,11 +93,13 @@ const Map<int, PhotoStationContent> photoStations = {
   4: PhotoStationContent(
     id: 4,
     title: 'חנוכייה עם מקלות סושי',
-    instructions: [
-      'הכניסו 8 נרות ועוד שמש לחנוכייה – רק בעזרת מקלות סושי!',
-      'המדריך/ה משגיח/ה על הביצוע.',
-      'צלמו את החנוכייה המלאה.',
+    instructions: [],
+    steps: [
+      'גשו פיזית לתחנת החנוכייה ומקלות הסושי.',
+      'הכניסו 8 נרות ושמש לחנוכייה באמצעות מקלות סושי בלבד (בפיקוח מדריך).',
+      'צלמו את החנוכייה המוכנה, ולאחר ההצלחה גשו למדריך וקבלו ממנו אישור לעבור לשלב הבא.',
     ],
+    guideConfirmsAfterSuccess: true,
     aiTask:
         'The photo shows a Hanukkiah (Hanukkah menorah) with 8 candles in the '
         'regular holders plus a Shamash candle in the distinct (usually higher '
@@ -92,10 +110,9 @@ const Map<int, PhotoStationContent> photoStations = {
     id: 6,
     title: 'נר קשור בתוך בקבוק',
     instructions: [
-      'קשרו נר לחוט שאחד מחברי הקבוצה מחזיק.',
-      'השחילו את הנר לתוך בקבוק בלי לגעת בדפנות.',
-      'צלמו את הנר כשהוא תלוי בתוך הבקבוק.',
+      'קשרו נר לחוט שאחד מחברי הקבוצה מחזיק, השחילו אותו לתוך בקבוק בלי לגעת בדפנות, וצלמו את הנר כשהוא תלוי בתוך הבקבוק.',
     ],
+    steps: physicalPhotoSteps,
     aiTask:
         'The photo shows a candle that is inside a bottle (seen through the '
         'bottle or through its opening). The candle is hanging from a thin '

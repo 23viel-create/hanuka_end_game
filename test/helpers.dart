@@ -88,6 +88,7 @@ Future<GameState> pumpAt(
   FakeCapture? capture,
   String groupWord = 'מכבים',
   double fontScale = 1.0,
+  DateTime Function()? clock,
   Size logicalSize = const Size(432, 960),
 }) async {
   tester.view.devicePixelRatio = 2.5;
@@ -96,7 +97,7 @@ Future<GameState> pumpAt(
 
   late GameState state;
   await tester.runAsync(() async {
-    state = await GameState.load(photoStore: tempPhotoStore());
+    state = await GameState.load(photoStore: tempPhotoStore(), clock: clock);
     await state.setFontScale(fontScale);
     state.unlockAdmin(GameState.adminPin);
     // station == null leaves the game un-started (Start Scan screen).

@@ -52,13 +52,24 @@ void main() {
     expect(find.text('שלב 1 מתוך 7'), findsOneWidget);
     expect(find.text('אישור מדריך (סריקת QR)'), findsOneWidget);
 
-    // Admin mode: the guide-pass button offers a simulation.
+    // Admin mode: the guide-pass button offers a simulation, which leads to
+    // the Transition screen first.
     await tester.tap(find.text('אישור מדריך (סריקת QR)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('סימולציית מעבר מדריך (מנהל)'));
     await tester.pumpAndSettle();
+    expect(state.phase, GamePhase.transition);
+    // route from 3: [3, 6, 4, 1, 2, 7, 5]
+    expect(
+      find.text(
+        'היעד הבא שלכם: תחנה 6 – נר קשור בתוך בקבוק — גשו לתחנה הפיזית!',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('המשך לתחנה הבאה'));
+    await tester.pumpAndSettle();
     expect(state.currentStepIndex, 1);
-    expect(state.currentStation, 6); // route from 3: [3, 6, 4, 1, 2, 7, 5]
+    expect(state.currentStation, 6);
     expect(find.text('שלב 2 מתוך 7'), findsOneWidget);
   });
 
@@ -69,13 +80,18 @@ void main() {
       'startStation': 4,
       'groupWord': 'מכבים',
       'currentStepIndex': 6,
+      'stationCompleted': true,
       'isFinished': true,
+      'raceStartTimeMs': 0,
+      'raceEndTimeMs': 1234000,
+      'raceElapsedMs': 1234000,
       'fontScale': 1.5,
     });
     await _pumpApp(tester);
-    expect(find.text('כל הכבוד!'), findsOneWidget);
+    expect(find.text('הצלחתם את כל המירוץ!'), findsOneWidget);
     expect(find.text('מכבים'), findsOneWidget);
-    final ctx = tester.element(find.text('כל הכבוד!'));
+    expect(find.text('20:34'), findsOneWidget); // frozen final time
+    final ctx = tester.element(find.text('הצלחתם את כל המירוץ!'));
     expect(MediaQuery.textScalerOf(ctx).scale(10), 15);
   });
 }

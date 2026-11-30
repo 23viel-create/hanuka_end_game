@@ -55,6 +55,7 @@ void main() {
     Future<GameState> onStation1() async {
       final s = await GameState.load(photoStore: store);
       await s.startGame(startStation: 1, groupWord: 'חנוכה', apiKey: 'k');
+      await s.startRace();
       final path = await store.save('ח', bytes);
       await s.setStation1Photo('ח', path);
       await s.setStation1Status('ח', 'passed');
@@ -63,14 +64,15 @@ void main() {
     }
 
     test(
-      'completing Station 1 advances first, then clears data + files',
+      'completing Station 1 persists completion first, then clears data',
       () async {
         final s = await onStation1();
         await s.completeCurrentStation();
 
         final prefs = await SharedPreferences.getInstance();
-        expect(prefs.getInt('currentStepIndex'), 1);
-        expect(s.currentStation, 2);
+        expect(prefs.getBool('stationCompleted'), isTrue);
+        expect(s.phase, GamePhase.transition);
+        expect(s.nextStation, 2);
         expect(prefs.getString('station1Photos'), isNull);
         expect(prefs.getString('station1Status'), isNull);
         expect(prefs.getString('station1Words'), isNull);
@@ -82,6 +84,7 @@ void main() {
     test('completing another station keeps Station 1 files', () async {
       final s = await GameState.load(photoStore: store);
       await s.startGame(startStation: 4, groupWord: 'חנוכה', apiKey: 'k');
+      await s.startRace();
       final path = await store.save('ח', bytes);
       await s.completeCurrentStation(); // leaves station 4
       expect(File(path).existsSync(), isTrue);

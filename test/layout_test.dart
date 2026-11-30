@@ -67,7 +67,31 @@ void main() {
         await tester.runAsync(state.adminFinishGame);
         await tester.pumpAndSettle();
         await scrollThrough(tester);
-        expect(find.text('כל הכבוד!'), findsOneWidget);
+        expect(find.text('הצלחתם את כל המירוץ!'), findsOneWidget);
+      });
+
+      testWidgets('ready screen', (tester) async {
+        final state = await pump(tester, 4, keepAdmin: true);
+        await tester.runAsync(state.adminShowReady);
+        await tester.pumpAndSettle();
+        await scrollThrough(tester);
+        expect(find.text('התחל מרוץ!'), findsOneWidget);
+      });
+
+      testWidgets('transition screen (final leg message)', (tester) async {
+        final state = await pump(tester, 6);
+        await tester.runAsync(state.completeCurrentStation);
+        await tester.pumpAndSettle();
+        await scrollThrough(tester);
+        expect(find.text('המשך לתחנה הבאה'), findsOneWidget);
+      });
+
+      testWidgets('run to guide screen', (tester) async {
+        final state = await pump(tester, 5, keepAdmin: true);
+        await tester.runAsync(state.adminShowRunToGuide);
+        await tester.pumpAndSettle();
+        await scrollThrough(tester);
+        expect(find.text('סריקת מדריך לעצירת הטיימר'), findsOneWidget);
       });
 
       testWidgets('station 1 with a failed slot', (tester) async {

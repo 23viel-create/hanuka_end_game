@@ -6,6 +6,7 @@ import 'helpers.dart';
 
 import 'package:hanukkah_hunt/data/station5_riddle.dart';
 import 'package:hanukkah_hunt/data/station7_questions.dart';
+import 'package:hanukkah_hunt/screens/run_to_guide_screen.dart';
 import 'package:hanukkah_hunt/screens/stations/station_5_screen.dart';
 import 'package:hanukkah_hunt/state/game_state.dart';
 import 'package:hanukkah_hunt/utils/hebrew.dart';
@@ -96,13 +97,47 @@ void main() {
   });
 
   group('photo station (2)', () {
-    testWidgets('verdictPass → success → next station', (tester) async {
+    testWidgets('pass → transition screen → next station', (tester) async {
       final state = await pumpAt(tester, station: 2);
       expect(find.text('5 סביבונים מסתובבים'), findsOneWidget);
+      // Numbered physical steps are shown.
+      expect(find.text('גשו לתחנה הפיזית ובצעו את המשימה.'), findsOneWidget);
       await tapText(tester, 'צלמו תמונה');
-      expect(find.text('נראה מצוין'), findsOneWidget);
+
+      // AI pass → celebratory transition with directions (route from 4:
+      // 4,1,2,7,3,6,5).
+      expect(state.phase, GamePhase.transition);
+      expect(
+        find.text('כל הכבוד! עברתם את תחנה 2 – 5 סביבונים מסתובבים'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('היעד הבא שלכם: תחנה 7 – באנו חושך לגרש — גשו לתחנה הפיזית!'),
+        findsOneWidget,
+      );
       await tapText(tester, 'המשך לתחנה הבאה');
-      expect(state.currentStation, 7); // route from 4: 4,1,2,7,...
+      expect(state.phase, GamePhase.station);
+      expect(state.currentStation, 7);
+    });
+
+    testWidgets('station 4: AI pass still needs the guide', (tester) async {
+      final state = await pumpAt(tester, station: 4);
+      expect(
+        find.text('גשו פיזית לתחנת החנוכייה ומקלות הסושי.'),
+        findsOneWidget,
+      );
+      await tapText(tester, 'צלמו תמונה');
+      expect(state.phase, GamePhase.station, reason: 'not done yet');
+      expect(find.text('מעולה! ה-AI אישר את החנוכייה.'), findsOneWidget);
+      expect(
+        find.text('עכשיו גשו למדריך וקבלו ממנו אישור לעבור לשלב הבא.'),
+        findsOneWidget,
+      );
+      expect(find.text('אישור מדריך (סריקת QR)'), findsOneWidget);
+      // The guide's pass completes it.
+      await tester.runAsync(state.applyGuidePass);
+      await tester.pumpAndSettle();
+      expect(state.phase, GamePhase.transition);
     });
 
     testWidgets('verdictFail shows reason, retry and guide override', (
@@ -124,7 +159,7 @@ void main() {
       await tapText(tester, 'נסה שוב'); // retakes the photo
       expect(capture.captures, 2);
       expect(gemini.calls, 2);
-      expect(find.text('נראה מצוין'), findsOneWidget);
+      expect(state.phase, GamePhase.transition);
       expect(state.currentStation, 2);
     });
 
@@ -141,7 +176,7 @@ void main() {
       await tapText(tester, 'נסה שוב');
       expect(capture.captures, 1);
       expect(gemini.calls, 3);
-      expect(find.text('נראה מצוין'), findsOneWidget);
+      expect(find.text('המשך לתחנה הבאה'), findsOneWidget);
     });
   });
 
@@ -172,7 +207,7 @@ void main() {
     });
   });
 
-  group('station 5', () {
+  group('station 5 word', () {
     testWidgets('wrong word is rejected before scanning', (tester) async {
       await pumpAt(tester, station: 5);
       await tester.scrollUntilVisible(find.byType(TextField), 300);
@@ -186,15 +221,29 @@ void main() {
   });
 
   group('station 7', () {
-    Future<void> answer(WidgetTester tester, {required bool correct}) async {
-      final q = station7Questions.firstWhere(
-        (q) => find.text(q.question).evaluate().isNotEmpty,
-      );
+    QuizQuestion current() => station7Questions.firstWhere(
+      (q) => find.text(q.question).evaluate().isNotEmpty,
+    );
+
+    /// Taps an option (no settle: timers are running) and returns its index.
+    Future<int> tapOption(WidgetTester tester, {required bool correct}) async {
+      final q = current();
       final i = correct ? q.correctIndex : (q.correctIndex + 1) % 4;
       await tester.tap(find.byKey(ValueKey('option-$i')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      return i;
     }
+
+    Color? optionColor(WidgetTester tester, int i) => tester
+        .widget<FilledButton>(
+          find.descendant(
+            of: find.byKey(ValueKey('option-$i')),
+            matching: find.byType(FilledButton),
+          ),
+        )
+        .style
+        ?.backgroundColor
+        ?.resolve({});
 
     Future<void> start(WidgetTester tester) async {
       final f = find.text('התחל שאלות');
@@ -204,35 +253,114 @@ void main() {
       await tester.pump(); // no settle: the 10s timer is running
     }
 
-    testWidgets('3 correct answers complete the station', (tester) async {
+    testWidgets('correct: green + locked for 700ms, then next question', (
+      tester,
+    ) async {
+      await pumpAt(tester, station: 7);
+      await start(tester);
+      expect(find.text('שאלה 1 מתוך 3'), findsOneWidget);
+      final firstQuestion = current().question;
+
+      final i = await tapOption(tester, correct: true);
+      expect(optionColor(tester, i), Colors.green.shade600);
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('option-$i')),
+          matching: find.byIcon(Icons.check_circle),
+        ),
+        findsOneWidget,
+      );
+      // Locked: tapping another option during the pause does nothing.
+      await tester.tap(find.byKey(ValueKey('option-${(i + 1) % 4}')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(firstQuestion), findsOneWidget);
+      expect(find.byKey(const ValueKey('quiz-failure')), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.text('שאלה 2 מתוך 3'), findsOneWidget);
+      expect(find.text(firstQuestion), findsNothing);
+    });
+
+    testWidgets('3 correct answers → transition screen', (tester) async {
       final state = await pumpAt(tester, station: 7);
       expect(find.byType(Image), findsOneWidget);
       await start(tester);
-      expect(find.text('שאלה 1 מתוך 3'), findsOneWidget);
       for (var i = 0; i < 3; i++) {
-        await answer(tester, correct: true);
+        await tapOption(tester, correct: true);
+        await tester.pump(const Duration(milliseconds: 750));
       }
-      expect(state.currentStation, 3); // route from 4: ...,7,3,...
+      await tester.pumpAndSettle();
+      expect(state.phase, GamePhase.transition);
+      expect(state.nextStation, 3); // route from 4: ...,7,3,...
     });
 
-    testWidgets('wrong answer returns to the image', (tester) async {
+    testWidgets('wrong: red + message, stays until "חזור לתמונה"', (
+      tester,
+    ) async {
       final state = await pumpAt(tester, station: 7);
       await start(tester);
-      await answer(tester, correct: true);
+      await tapOption(tester, correct: true);
+      await tester.pump(const Duration(milliseconds: 750));
       expect(find.text('שאלה 2 מתוך 3'), findsOneWidget);
-      await answer(tester, correct: false);
+
+      final i = await tapOption(tester, correct: false);
+      expect(optionColor(tester, i), Colors.red.shade600);
+      expect(
+        find.text(
+          'אופס! טעיתם — הסתכלו שוב על התמונה והתחילו מחדש את 3 השאלות',
+        ),
+        findsOneWidget,
+      );
+      // Not kicked back automatically, even well after the timer would end.
+      await tester.pump(const Duration(seconds: 15));
+      expect(find.text('התחל שאלות'), findsNothing);
+      expect(find.text('שאלה 2 מתוך 3'), findsOneWidget);
+
+      await tester.tap(find.text('חזור לתמונה'));
+      await tester.pump();
       expect(find.text('התחל שאלות'), findsOneWidget);
       expect(state.currentStation, 7);
+      expect(state.phase, GamePhase.station);
     });
 
-    testWidgets('timeout returns to the image', (tester) async {
+    testWidgets('timeout: red banner + "חזור לתמונה"', (tester) async {
       await pumpAt(tester, station: 7);
       await start(tester);
       await tester.pump(const Duration(seconds: 5));
-      expect(find.text('שאלה 1 מתוך 3'), findsOneWidget);
+      expect(find.byKey(const ValueKey('quiz-failure')), findsNothing);
       await tester.pump(const Duration(seconds: 6));
       await tester.pump();
+      expect(
+        find.text('נגמר הזמן! הסתכלו שוב על התמונה והתחילו מחדש את 3 השאלות'),
+        findsOneWidget,
+      );
+      // Answers are locked after a timeout.
+      await tapOption(tester, correct: true);
+      expect(find.text('שאלה 1 מתוך 3'), findsOneWidget);
+      await tester.tap(find.text('חזור לתמונה'));
+      await tester.pump();
       expect(find.text('התחל שאלות'), findsOneWidget);
+    });
+  });
+
+  group('station 5', () {
+    testWidgets('guide callout is the first thing on screen', (tester) async {
+      await pumpAt(tester, station: 5);
+      final callout = find.text(Station5Screen.guideCallout);
+      expect(callout, findsOneWidget);
+      final riddleTitle = find.text('חידת השמש והברקודים');
+      expect(
+        tester.getRect(callout).bottom,
+        lessThan(tester.getRect(riddleTitle).top),
+      );
+    });
+
+    testWidgets('final station complete → run to guide', (tester) async {
+      final state = await pumpAt(tester, station: 5);
+      await tester.runAsync(state.completeCurrentStation);
+      await tester.pumpAndSettle();
+      expect(state.phase, GamePhase.runToGuide);
+      expect(find.text(RunToGuideScreen.headline), findsOneWidget);
     });
   });
 }

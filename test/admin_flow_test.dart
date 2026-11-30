@@ -64,7 +64,11 @@ void main() {
     expect(state.groupWord, 'שלהבת');
     expect(state.apiKey, 'AIza-test');
     expect(state.route, [2, 7, 3, 6, 4, 1, 5]);
-    expect(find.text('תחנה 2'), findsOneWidget); // back on the station
+    // A new team lands on the pre-race Ready screen.
+    expect(state.phase, GamePhase.ready);
+    expect(find.text('תחנה 2 – 5 סביבונים מסתובבים'), findsOneWidget);
+    await tapIt(tester, find.text('התחל מרוץ!'));
+    expect(find.text('תחנה 2'), findsOneWidget); // on the first station
 
     // Jump to every station via the admin chips.
     for (final id in [1, 2, 3, 4, 5, 6, 7]) {
@@ -81,23 +85,47 @@ void main() {
     await tapIt(tester, find.text('תחנה 7  ·  2'));
     await openSettings(tester);
     await tapIt(tester, find.text('סימולציית אישור מדריך'));
+    expect(state.phase, GamePhase.transition);
+    await tapIt(tester, find.text('המשך לתחנה הבאה'));
     expect(state.currentStation, 3);
 
     // ...and from the station's own guide button.
     await tapIt(tester, find.text('אישור מדריך (סריקת QR)'));
     await tapIt(tester, find.text('סימולציית מעבר מדריך (מנהל)'));
+    await tapIt(tester, find.text('המשך לתחנה הבאה'));
     expect(state.currentStation, 6);
 
-    // Victory and Start screen shortcuts.
+    // Ready / Run-to-guide / Victory shortcuts.
+    await openSettings(tester);
+    await tapIt(tester, find.text('מסך "מוכנים"'));
+    expect(find.text('התחל מרוץ!'), findsOneWidget);
+    expect(state.raceStartTimeMs, isNull);
+
+    await openSettings(tester);
+    await tapIt(tester, find.text('רוצו למדריך'));
+    expect(find.text('סריקת מדריך לעצירת הטיימר'), findsOneWidget);
+    expect(state.raceStarted, isTrue);
+
+    // Simulate Guide Pass on Run-to-guide stops the clock → Victory.
+    await openSettings(tester);
+    await tapIt(tester, find.text('סימולציית אישור מדריך'));
+    expect(find.text('הצלחתם את כל המירוץ!'), findsOneWidget);
+
     await openSettings(tester);
     await tapIt(tester, find.text('מסך ניצחון'));
-    expect(find.text('כל הכבוד!'), findsOneWidget);
+    expect(find.text('הצלחתם את כל המירוץ!'), findsOneWidget);
     await openSettings(tester);
     await tapIt(tester, find.text('מסך פתיחה'));
     expect(find.text('סריקת קוד התחלה'), findsOneWidget);
     expect(state.apiKey, 'AIza-test'); // kept for Manual Start Config
 
-    // Reset Progress clears everything and stays on the Start screen.
+    // Reset Progress clears everything (incl. the race clock) and stays on
+    // the Start screen. Finish a race first so there is a clock to clear.
+    await openSettings(tester);
+    await tapIt(tester, find.text('מסך ניצחון'));
+    final prefsBefore = await SharedPreferences.getInstance();
+    expect(prefsBefore.getInt('raceStartTimeMs'), isNotNull);
+    expect(prefsBefore.getInt('raceEndTimeMs'), isNotNull);
     await openSettings(tester);
     await tapIt(tester, find.text('איפוס התקדמות'));
     await tapIt(tester, find.widgetWithText(FilledButton, 'אישור'));
@@ -107,5 +135,9 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt('startStation'), isNull);
     expect(prefs.getString('apiKey'), isNull);
+    expect(prefs.getInt('raceStartTimeMs'), isNull);
+    expect(prefs.getInt('raceEndTimeMs'), isNull);
+    expect(prefs.getInt('raceElapsedMs'), isNull);
+    expect(state.raceElapsed, isNull);
   });
 }

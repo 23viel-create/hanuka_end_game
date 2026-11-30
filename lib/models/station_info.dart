@@ -12,6 +12,9 @@ class StationInfo {
   /// e.g. "תחנה 3".
   String get label => 'תחנה $id';
 
+  /// e.g. "תחנה 3 – מגדל 44 כוסות" (used for directions).
+  String get fullName => '$label – $title';
+
   static final Map<int, StationInfo> all = {
     1: const StationInfo(id: 1, title: station1Title),
     for (final c in photoStations.values)

@@ -103,6 +103,11 @@ class _PhotoVerificationStationState extends State<PhotoVerificationStation> {
         task: widget.content.aiTask,
       );
       if (!mounted) return;
+      if (verdict.passed && !widget.content.guideConfirmsAfterSuccess) {
+        // Straight to the Transition screen, which does the celebrating.
+        await context.read<GameState>().completeCurrentStation();
+        return;
+      }
       setState(() {
         _phase = verdict.passed ? _Phase.passed : _Phase.failed;
         _technicalFailure = false;
@@ -131,7 +136,11 @@ class _PhotoVerificationStationState extends State<PhotoVerificationStation> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          InstructionCard(title: c.title, instructions: c.instructions),
+          InstructionCard(
+            title: c.title,
+            instructions: c.instructions,
+            steps: c.steps,
+          ),
           const SizedBox(height: 16),
           _PhotoPreview(
             image: _image,
@@ -142,11 +151,8 @@ class _PhotoVerificationStationState extends State<PhotoVerificationStation> {
           switch (_phase) {
             _Phase.idle => const SizedBox.shrink(),
             _Phase.verifying => const VerifyingIndicator(),
-            _Phase.passed => SuccessPanel(
-              message: _message ?? 'מעולה!',
-              onContinue: () =>
-                  context.read<GameState>().completeCurrentStation(),
-            ),
+            // Only reached when a guide must confirm (Station 4).
+            _Phase.passed => GuideConfirmPanel(aiReason: _message),
             _Phase.failed => FailurePanel(
               message: _message ?? 'התמונה לא אושרה.',
               onRetry: _retry,

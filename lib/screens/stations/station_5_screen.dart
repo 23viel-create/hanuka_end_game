@@ -17,6 +17,9 @@ class Station5Screen extends StatefulWidget {
 
   static const int stationId = 5;
 
+  static const String guideCallout =
+      'גשו למדריך המרכזי כדי לקבל את חבילת 15 קלפי האותיות של הקבוצה שלכם';
+
   /// Pure validation, exposed for tests.
   static String? validateWord(String typed, String groupWord) {
     if (normalizeHebrew(typed).isEmpty) return 'כתבו את המילה הסודית';
@@ -89,6 +92,36 @@ class _Station5ScreenState extends State<Station5Screen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // First thing on screen: get the letter cards from the guide.
+          Card(
+            key: const ValueKey('station5-guide-callout'),
+            margin: EdgeInsets.zero,
+            color: AppColors.gold,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.support_agent,
+                    size: 32,
+                    color: AppColors.ink,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      Station5Screen.guideCallout,
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           Card(
             margin: EdgeInsets.zero,
             child: Padding(
@@ -127,11 +160,11 @@ class _Station5ScreenState extends State<Station5Screen> {
           ),
           const SizedBox(height: 16),
           const InstructionCard(
-            title: 'מה עושים?',
-            instructions: [
-              'קבלו מהמדריך 15 כרטיסי אותיות.',
-              'מצאו את המילה הסודית של הקבוצה וכתבו אותה כאן.',
-              'בחרו את כרטיס האות הנכון ולחצו "סרוק את הברקוד".',
+            title: 'שלבי משימת הגמר',
+            steps: [
+              'קבלו מהמדריך המרכזי את חבילת 15 קלפי האותיות.',
+              'מצאו בחידה את המילה הסודית של הקבוצה וכתבו אותה כאן.',
+              'בחרו את קלף האות של "השמש" ולחצו "סרוק את הברקוד".',
             ],
           ),
           const SizedBox(height: 16),

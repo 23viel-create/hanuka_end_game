@@ -196,6 +196,11 @@ class _Station1ScreenState extends State<Station1Screen> {
       _verifying.remove(letter);
       if (reason != null) _reasons[letter] = reason;
     });
+    // Fifth letter approved → straight to the Transition screen.
+    final allPassed = station1Letters.every(
+      (l) => state.station1Status[l] == Station1Screen.statusPassed,
+    );
+    if (allPassed) await state.completeCurrentStation();
   }
 
   @override

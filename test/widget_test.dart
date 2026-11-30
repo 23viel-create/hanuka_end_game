@@ -17,25 +17,93 @@ void main() {
   });
 
   group('GameState', () {
-    test('progresses through all steps to victory and persists', () async {
-      final s = await GameState.load();
-      expect(s.hasStarted, isFalse);
+    test('full flow: ready → stations ⇄ transitions → run → victory', () async {
+      var now = DateTime(2026, 12, 14, 17);
+      final s = await GameState.load(clock: () => now);
+      expect(s.phase, GamePhase.notStarted);
       await s.startGame(startStation: 7, groupWord: 'נס', apiKey: 'k');
+      expect(s.phase, GamePhase.ready);
+      expect(s.raceElapsed, isNull);
       expect(s.currentStation, 7);
+
+      await s.startRace();
+      expect(s.phase, GamePhase.station);
       for (var i = 0; i < 6; i++) {
+        now = now.add(const Duration(minutes: 5));
         await s.completeCurrentStation();
+        expect(s.phase, GamePhase.transition);
+        expect(s.currentStepIndex, i, reason: 'step advances only on continue');
+        await s.continueToNextStation();
+        expect(s.currentStepIndex, i + 1);
       }
-      expect(s.currentStepIndex, 6);
       expect(s.currentStation, 5);
       expect(s.isOnFinalStation, isTrue);
-      await s.completeCurrentStation();
-      expect(s.isFinished, isTrue);
 
-      final reloaded = await GameState.load();
+      // Final station → run to the guide; the clock keeps running.
+      await s.completeCurrentStation();
+      expect(s.phase, GamePhase.runToGuide);
+      expect(s.isFinished, isFalse);
+      now = now.add(const Duration(minutes: 2, seconds: 7));
+      expect(s.raceElapsed, const Duration(minutes: 32, seconds: 7));
+
+      // Guide scan stops it.
+      await s.applyGuidePass();
+      expect(s.phase, GamePhase.victory);
+      expect(s.isFinished, isTrue);
+      now = now.add(const Duration(hours: 3)); // frozen from here on
+      expect(s.raceElapsed, const Duration(minutes: 32, seconds: 7));
+
+      final reloaded = await GameState.load(clock: () => now);
+      expect(reloaded.phase, GamePhase.victory);
       expect(reloaded.startStation, 7);
       expect(reloaded.groupWord, 'נס');
-      expect(reloaded.isFinished, isTrue);
+      expect(reloaded.raceElapsed, const Duration(minutes: 32, seconds: 7));
     });
+
+    test('race clock survives an app restart (epoch based)', () async {
+      var now = DateTime(2026, 12, 14, 17);
+      final s = await GameState.load(clock: () => now);
+      await s.startGame(startStation: 4, groupWord: 'חנוכה', apiKey: 'k');
+      await s.startRace();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('raceStartTimeMs'), now.millisecondsSinceEpoch);
+
+      // "Close" the app for 1h 5m 9s, then reload.
+      now = now.add(const Duration(hours: 1, minutes: 5, seconds: 9));
+      final reloaded = await GameState.load(clock: () => now);
+      expect(reloaded.phase, GamePhase.station);
+      expect(
+        reloaded.raceElapsed,
+        const Duration(hours: 1, minutes: 5, seconds: 9),
+      );
+    });
+
+    test('transition screen state is persisted', () async {
+      final s = await GameState.load();
+      await s.startGame(startStation: 4, groupWord: 'חנוכה', apiKey: 'k');
+      await s.startRace();
+      await s.completeCurrentStation();
+      final reloaded = await GameState.load();
+      expect(reloaded.phase, GamePhase.transition);
+      expect(reloaded.currentStation, 4);
+      expect(reloaded.nextStation, 1);
+    });
+
+    test(
+      'guide pass only acts on a station or the run-to-guide screen',
+      () async {
+        final s = await GameState.load();
+        await s.startGame(startStation: 4, groupWord: 'חנוכה', apiKey: 'k');
+        await s.applyGuidePass(); // ready screen: no effect
+        expect(s.phase, GamePhase.ready);
+        await s.startRace();
+        await s.applyGuidePass(); // station → transition
+        expect(s.phase, GamePhase.transition);
+        await s.applyGuidePass(); // transition: no effect
+        expect(s.phase, GamePhase.transition);
+        expect(s.currentStepIndex, 0);
+      },
+    );
 
     test('font scale is clamped and persisted', () async {
       final s = await GameState.load();
@@ -57,8 +125,26 @@ void main() {
       await s.adminJumpToStation(2);
       expect(s.currentStation, 2);
 
+      await s.adminShowRunToGuide();
+      expect(s.phase, GamePhase.runToGuide);
+      await s.adminFinishGame();
+      expect(s.phase, GamePhase.victory);
+      await s.adminShowReady();
+      expect(s.phase, GamePhase.ready);
+      expect(s.raceElapsed, isNull);
+      await s.adminFinishGame();
+
       await s.setFontScale(1.5);
       await s.adminResetGame();
+      final prefs = await SharedPreferences.getInstance();
+      for (final key in [
+        'raceStartTimeMs',
+        'raceEndTimeMs',
+        'raceElapsedMs',
+        'stationCompleted',
+      ]) {
+        expect(prefs.get(key), isNull, reason: key);
+      }
       expect(s.hasStarted, isFalse);
       expect(s.fontScale, 1.5);
       final reloaded = await GameState.load();
