@@ -89,9 +89,9 @@ class GeminiService {
   final int maxAttempts;
   final http.Client _client;
 
-  Uri get _endpoint =>
-      Uri.parse('$_baseUrl/$model:generateContent')
-          .replace(queryParameters: {'key': apiKey});
+  /// The key travels in the `x-goog-api-key` header, never in the URL, so it
+  /// can't leak through URL logging.
+  Uri get _endpoint => Uri.parse('$_baseUrl/$model:generateContent');
 
   void close() => _client.close();
 
@@ -192,7 +192,10 @@ Respond with strict JSON only, no markdown, exactly this shape:
         final response = await _client
             .post(
               _endpoint,
-              headers: const {'Content-Type': 'application/json'},
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey,
+              },
               body: encoded,
             )
             .timeout(timeout);
@@ -365,8 +368,9 @@ Respond with strict JSON only, no markdown, exactly this shape:
     if (confidenceNum == null || confidenceNum.isNaN) {
       throw bad('Missing confidence');
     }
-    // Accept 0–1 fractions as well as 0–100 percentages.
-    final scaled = (confidenceNum > 0 && confidenceNum <= 1)
+    // Accept strict 0–1 fractions (e.g. 0.9) as well as 0–100 percentages.
+    // An integer 1 means 1%, so it is NOT scaled.
+    final scaled = (confidenceNum > 0 && confidenceNum < 1)
         ? confidenceNum * 100
         : confidenceNum;
     final confidence = scaled.round().clamp(0, 100);

@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hanukkah_hunt/main.dart';
 import 'package:hanukkah_hunt/services/gemini_service.dart';
 import 'package:hanukkah_hunt/services/image_capture_service.dart';
+import 'package:hanukkah_hunt/services/station1_photo_store.dart';
 import 'package:hanukkah_hunt/services/station_services.dart';
 import 'package:hanukkah_hunt/state/game_state.dart';
 import 'package:http/http.dart' as http;
@@ -69,6 +71,15 @@ const verdictPass =
 const verdictFail =
     '{"confidence": 20, "passed": false, "reason": "רואים רק 3 סביבונים"}';
 
+/// A photo store in a fresh temp directory, deleted after the test.
+Station1PhotoStore tempPhotoStore() {
+  final dir = Directory.systemTemp.createTempSync('station1_test_');
+  addTearDown(() {
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+  });
+  return Station1PhotoStore(baseDirectory: () async => dir);
+}
+
 Future<GameState> pumpAt(
   WidgetTester tester, {
   required int? station,
@@ -85,7 +96,7 @@ Future<GameState> pumpAt(
 
   late GameState state;
   await tester.runAsync(() async {
-    state = await GameState.load();
+    state = await GameState.load(photoStore: tempPhotoStore());
     await state.setFontScale(fontScale);
     state.unlockAdmin(GameState.adminPin);
     // station == null leaves the game un-started (Start Scan screen).

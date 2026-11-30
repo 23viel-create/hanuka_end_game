@@ -86,6 +86,26 @@ void main() {
       expect(p.apiKey, 'AIzaSy123');
     });
 
+    test('groupWord must be one of the five words', () {
+      for (final w in GameState.groupWords) {
+        expect(QrPayload.parse('START|1|$w|k'), isA<StartQr>(), reason: w);
+      }
+      expect(QrPayload.parse('START|1|סביבון|k'), isA<InvalidQr>());
+      expect(QrPayload.parse('START|1|hello|k'), isA<InvalidQr>());
+      // Niqqud is tolerated; the canonical spelling is stored.
+      final p = QrPayload.parse('START|1|חֲנוּכָּה|k') as StartQr;
+      expect(p.groupWord, 'חנוכה');
+    });
+
+    test('LETTER requires a single Hebrew letter', () {
+      expect((QrPayload.parse('LETTER|ם') as LetterQr).letter, 'ם');
+      expect((QrPayload.parse('LETTER|וּ') as LetterQr).letter, 'ו');
+      expect(QrPayload.parse('LETTER|A'), isA<InvalidQr>());
+      expect(QrPayload.parse('LETTER|5'), isA<InvalidQr>());
+      expect(QrPayload.parse('LETTER|'), isA<InvalidQr>());
+      expect(QrPayload.parse('LETTER|?'), isA<InvalidQr>());
+    });
+
     test('rejects station 5 as a start', () {
       expect(QrPayload.parse('START|5|x|y'), isA<InvalidQr>());
     });

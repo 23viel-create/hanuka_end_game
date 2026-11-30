@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/station1_photo_store.dart';
+
 /// Single source of truth for hunt progress. Every mutation is persisted to
 /// SharedPreferences immediately so closing the app never loses progress.
 class GameState extends ChangeNotifier {
-  GameState._(this._prefs);
+  GameState._(this._prefs, this.photoStore);
 
   /// Fixed circular order of the first six stations (SPEC §2).
   static const List<int> circularOrder = [4, 1, 2, 7, 3, 6];
@@ -65,10 +67,15 @@ class GameState extends ChangeNotifier {
   /// restarted app always comes back locked.
   bool _adminMode = false;
 
+  /// Persistent storage for Station 1 photos; cleaned whenever Station 1's
+  /// progress is cleared.
+  final Station1PhotoStore photoStore;
+
   /// Loads persisted state (or defaults when none exists).
-  static Future<GameState> load() async {
+  static Future<GameState> load({Station1PhotoStore? photoStore}) async {
     final prefs = await SharedPreferences.getInstance();
-    final state = GameState._(prefs).._readFromPrefs();
+    final state = GameState._(prefs, photoStore ?? Station1PhotoStore())
+      .._readFromPrefs();
     return state;
   }
 
@@ -177,6 +184,7 @@ class GameState extends ChangeNotifier {
     _isFinished = false;
     _clearStation1InMemory();
     await _persistAll();
+    await _deleteStation1Photos();
     notifyListeners();
   }
 
@@ -184,13 +192,16 @@ class GameState extends ChangeNotifier {
   /// advances. Completing the final station finishes the game.
   Future<void> completeCurrentStation() async {
     if (!hasStarted || _isFinished) return;
-    if (currentStation == 1) await _clearStation1Prefs();
+    final leavingStation1 = currentStation == 1;
     if (_currentStepIndex >= finalStepIndex) {
       _isFinished = true;
     } else {
       _currentStepIndex++;
     }
+    // Persist the advance first: if the app dies in between, the team has
+    // still moved on, and leftover Station 1 data is merely unused.
     await _persistProgress();
+    if (leavingStation1) await _clearStation1Prefs();
     notifyListeners();
   }
 
@@ -257,6 +268,16 @@ class GameState extends ChangeNotifier {
       _prefs.remove(_kStation1Words),
       _prefs.remove(_kStation1PendingSlot),
     ]);
+    await _deleteStation1Photos();
+  }
+
+  /// Best effort: a failure here must never block game progress.
+  Future<void> _deleteStation1Photos() async {
+    try {
+      await photoStore.clearAll();
+    } catch (e) {
+      debugPrint('Station 1 photo cleanup failed: $e');
+    }
   }
 
   // ---------------------------------------------------------------------------

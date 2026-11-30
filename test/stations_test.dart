@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -125,7 +127,10 @@ void main() {
       expect(gemini.calls, 1);
       expect(state.station1Status['ח'], 'passed');
       expect(state.station1Words['ח'], 'חנוכייה');
-      expect(state.station1Photos['ח'], '/fake/photo1.jpg');
+      // Copied out of the image_picker cache into the persistent store.
+      final path = state.station1Photos['ח']!;
+      expect(path, contains('/station1_photos/'));
+      expect(File(path).readAsBytesSync(), png);
     });
   });
 

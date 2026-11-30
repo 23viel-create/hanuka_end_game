@@ -91,11 +91,27 @@ class _Station1ScreenState extends State<Station1Screen> {
     }
   }
 
+  /// Copies the photo out of image_picker's evictable cache into the
+  /// persistent store (replacing the slot's previous photo) and records it.
   Future<void> _storePhoto(String letter, CapturedImage image) async {
+    final state = _state;
     _bytes[letter] = image.bytes;
     _reasons.remove(letter);
-    await _state.setStation1Photo(letter, image.path);
-    await _state.setStation1Status(letter, null);
+    String path;
+    try {
+      path = await state.photoStore.save(
+        letter,
+        image.bytes,
+        replacing: state.station1Photos[letter],
+        sourcePath: image.path,
+      );
+    } catch (e) {
+      // Storage failure: keep playing with the cache copy.
+      debugPrint('Could not persist Station 1 photo: $e');
+      path = image.path;
+    }
+    await state.setStation1Photo(letter, path);
+    await state.setStation1Status(letter, null);
   }
 
   Future<void> _takePhoto(String letter) async {
