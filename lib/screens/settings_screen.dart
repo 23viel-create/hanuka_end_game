@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/station_info.dart';
+import '../services/gemini_service.dart';
 import '../state/game_state.dart';
 import '../theme.dart';
 
@@ -34,7 +35,7 @@ class SettingsScreen extends StatelessWidget {
 class _FontSizeCard extends StatelessWidget {
   const _FontSizeCard();
 
-  static const double _step = 0.1;
+  static const double _step = 0.05;
 
   @override
   Widget build(BuildContext context) {
@@ -285,6 +286,25 @@ class _AdminPanel extends StatelessWidget {
                   ),
               ],
             ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ActionChip(
+                  avatar: const Icon(Icons.qr_code_scanner, size: 18),
+                  label: const Text('מסך פתיחה'),
+                  onPressed: () =>
+                      _actAndReturn(context, (s) => s.adminShowStartScreen()),
+                ),
+                ActionChip(
+                  avatar: const Icon(Icons.emoji_events_outlined, size: 18),
+                  label: const Text('מסך ניצחון'),
+                  onPressed: () =>
+                      _actAndReturn(context, (s) => s.adminFinishGame()),
+                ),
+              ],
+            ),
             const SizedBox(height: 16),
 
             // --- Step controls ---------------------------------------------
@@ -307,18 +327,11 @@ class _AdminPanel extends StatelessWidget {
                   onPressed: hasStarted && !state.isFinished
                       ? () => _actAndReturn(
                           context,
-                          (s) => s.adminCompleteCurrentStation(),
+                          (s) => s.adminSimulateGuidePass(),
                         )
                       : null,
-                  icon: const Icon(Icons.skip_previous),
-                  label: const Text('השלמת התחנה הנוכחית'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: hasStarted && !state.isFinished
-                      ? () => _actAndReturn(context, (s) => s.adminFinishGame())
-                      : null,
-                  icon: const Icon(Icons.emoji_events_outlined),
-                  label: const Text('מעבר למסך ניצחון'),
+                  icon: const Icon(Icons.verified_user_outlined),
+                  label: const Text('סימולציית אישור מדריך'),
                 ),
               ],
             ),
@@ -333,6 +346,10 @@ class _AdminPanel extends StatelessWidget {
               ),
               state: state,
             ),
+            const SizedBox(height: 16),
+
+            const SizedBox(height: 8),
+            _ApiKeyCheckButton(apiKey: state.apiKey),
             const SizedBox(height: 16),
 
             // --- Data ------------------------------------------------------
@@ -362,14 +379,14 @@ class _AdminPanel extends StatelessWidget {
               onPressed: () async {
                 if (await _confirm(
                       context,
-                      'לאפס את המשחק? כל ההתקדמות ונתוני הקבוצה יימחקו.',
+                      'לאפס את ההתקדמות? כל ההתקדמות ונתוני הקבוצה יימחקו.',
                     ) &&
                     context.mounted) {
                   await _actAndReturn(context, (s) => s.adminResetGame());
                 }
               },
               icon: const Icon(Icons.restart_alt),
-              label: const Text('איפוס משחק'),
+              label: const Text('איפוס התקדמות'),
             ),
           ],
         ),
@@ -457,7 +474,7 @@ class _StatusTableState extends State<_StatusTable> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         SizedBox(
-          width: 110,
+          width: 130,
           child: Text(
             label,
             style: const TextStyle(fontWeight: FontWeight.w600),
@@ -480,12 +497,13 @@ class _TeamEditor extends StatefulWidget {
 
 class _TeamEditorState extends State<_TeamEditor> {
   late int _start = widget.state.startStation ?? GameState.circularOrder.first;
-  late final _word = TextEditingController(text: widget.state.groupWord);
+  late String _word = widget.state.groupWord.isNotEmpty
+      ? widget.state.groupWord
+      : GameState.groupWords.first;
   late final _key = TextEditingController(text: widget.state.apiKey);
 
   @override
   void dispose() {
-    _word.dispose();
     _key.dispose();
     super.dispose();
   }
@@ -497,7 +515,7 @@ class _TeamEditorState extends State<_TeamEditor> {
       // Changing the start station re-routes the team; keep the same step.
       await state.adminUpdateTeam(
         startStation: _start,
-        groupWord: _word.text.trim(),
+        groupWord: _word,
         apiKey: _key.text.trim(),
       );
       messenger.showSnackBar(
@@ -507,7 +525,7 @@ class _TeamEditorState extends State<_TeamEditor> {
       final navigator = Navigator.of(context);
       await state.startGame(
         startStation: _start,
-        groupWord: _word.text.trim(),
+        groupWord: _word,
         apiKey: _key.text.trim(),
       );
       navigator.popUntil((r) => r.isFirst);
@@ -533,12 +551,17 @@ class _TeamEditorState extends State<_TeamEditor> {
           onChanged: (v) => setState(() => _start = v ?? _start),
         ),
         const SizedBox(height: 8),
-        TextField(
-          controller: _word,
+        DropdownButtonFormField<String>(
+          initialValue: _word,
           decoration: const InputDecoration(
             labelText: 'מילת קבוצה (לתחנה 5)',
             border: OutlineInputBorder(),
           ),
+          items: [
+            for (final w in {...GameState.groupWords, _word})
+              DropdownMenuItem(value: w, child: Text(w)),
+          ],
+          onChanged: (v) => setState(() => _word = v ?? _word),
         ),
         const SizedBox(height: 8),
         TextField(
@@ -557,6 +580,70 @@ class _TeamEditorState extends State<_TeamEditor> {
             hasStarted ? 'שמירת נתוני קבוצה' : 'התחלת משחק עם נתונים אלה',
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Admin diagnostic: verifies the team's Gemini API key with a tiny request.
+class _ApiKeyCheckButton extends StatefulWidget {
+  const _ApiKeyCheckButton({required this.apiKey});
+
+  final String apiKey;
+
+  @override
+  State<_ApiKeyCheckButton> createState() => _ApiKeyCheckButtonState();
+}
+
+class _ApiKeyCheckButtonState extends State<_ApiKeyCheckButton> {
+  bool _busy = false;
+  String? _result;
+  bool _ok = false;
+
+  Future<void> _check() async {
+    setState(() {
+      _busy = true;
+      _result = null;
+    });
+    final service = GeminiService(apiKey: widget.apiKey, maxAttempts: 1);
+    try {
+      await service.checkApiKey();
+      _ok = true;
+      _result = 'המפתח תקין והשירות זמין';
+    } on GeminiException catch (e) {
+      _ok = false;
+      _result = '${e.messageHe}\n${e.details ?? ''}'.trim();
+    } finally {
+      service.close();
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton.icon(
+          onPressed: _busy || widget.apiKey.isEmpty ? null : _check,
+          icon: _busy
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.network_check),
+          label: const Text('בדיקת מפתח Gemini'),
+        ),
+        if (_result != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              _result!,
+              style: TextStyle(
+                color: _ok ? Colors.green.shade800 : Colors.red.shade800,
+              ),
+            ),
+          ),
       ],
     );
   }

@@ -50,7 +50,16 @@ void main() {
 
     expect(state.currentStation, 3);
     expect(find.text('שלב 1 מתוך 7'), findsOneWidget);
-    expect(find.text('השלמת תחנה (זמני)'), findsOneWidget);
+    expect(find.text('אישור מדריך (סריקת QR)'), findsOneWidget);
+
+    // Admin mode: the guide-pass button offers a simulation.
+    await tester.tap(find.text('אישור מדריך (סריקת QR)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('סימולציית מעבר מדריך (מנהל)'));
+    await tester.pumpAndSettle();
+    expect(state.currentStepIndex, 1);
+    expect(state.currentStation, 6); // route from 3: [3, 6, 4, 1, 2, 7, 5]
+    expect(find.text('שלב 2 מתוך 7'), findsOneWidget);
   });
 
   testWidgets('restored finished state opens victory; font scale applies', (

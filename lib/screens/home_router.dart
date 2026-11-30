@@ -29,9 +29,18 @@ class HomeRouter extends StatelessWidget {
       key = 'station-$station-${state.currentStepIndex}';
     }
 
+    final currentKey = ValueKey(key);
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
-      child: KeyedSubtree(key: ValueKey(key), child: screen),
+      // During the cross-fade both the old and new screen are in the tree.
+      // Each Scaffold shows the root ScaffoldMessenger's SnackBar as a Hero
+      // with the same tag, which asserts on the next route transition, so
+      // heroes are disabled on the outgoing screen.
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: HeroMode(enabled: child.key == currentKey, child: child),
+      ),
+      child: KeyedSubtree(key: currentKey, child: screen),
     );
   }
 }

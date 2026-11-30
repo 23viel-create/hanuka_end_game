@@ -22,8 +22,18 @@ class GameState extends ChangeNotifier {
 
   static const String adminPin = '643216';
 
-  static const double minFontScale = 0.8;
-  static const double maxFontScale = 2.0;
+  /// The five possible secret group words (SPEC §5/§6) and the "shamash"
+  /// (middle) letter of each, used by Station 5.
+  static const List<String> groupWords = [
+    'חנוכה',
+    'מכבים',
+    'מלחמה',
+    'חשמונאי',
+    'שלהבת',
+  ];
+
+  static const double minFontScale = 0.85;
+  static const double maxFontScale = 1.5;
   static const double defaultFontScale = 1.0;
 
   // Persistence keys.
@@ -35,6 +45,8 @@ class GameState extends ChangeNotifier {
   static const _kFontScale = 'fontScale';
   static const _kStation1Photos = 'station1Photos';
   static const _kStation1Status = 'station1Status';
+  static const _kStation1Words = 'station1Words';
+  static const _kStation1PendingSlot = 'station1PendingSlot';
 
   final SharedPreferences _prefs;
 
@@ -46,6 +58,8 @@ class GameState extends ChangeNotifier {
   double _fontScale = defaultFontScale;
   Map<String, String> _station1Photos = {};
   Map<String, String> _station1Status = {};
+  Map<String, String> _station1Words = {};
+  String? _station1PendingSlot;
 
   /// Admin mode is intentionally session-only: it is never persisted, so a
   /// restarted app always comes back locked.
@@ -76,6 +90,8 @@ class GameState extends ChangeNotifier {
     );
     _station1Photos = _decodeMap(_prefs.getString(_kStation1Photos));
     _station1Status = _decodeMap(_prefs.getString(_kStation1Status));
+    _station1Words = _decodeMap(_prefs.getString(_kStation1Words));
+    _station1PendingSlot = _prefs.getString(_kStation1PendingSlot);
   }
 
   static Map<String, String> _decodeMap(String? raw) {
@@ -104,6 +120,11 @@ class GameState extends ChangeNotifier {
   bool get adminMode => _adminMode;
   Map<String, String> get station1Photos => Map.unmodifiable(_station1Photos);
   Map<String, String> get station1Status => Map.unmodifiable(_station1Status);
+  Map<String, String> get station1Words => Map.unmodifiable(_station1Words);
+
+  /// Slot whose camera capture was in flight; used to recover a photo if
+  /// Android killed the app while the camera was open.
+  String? get station1PendingSlot => _station1PendingSlot;
 
   /// True once a valid START QR has been applied.
   bool get hasStarted => _startStation != null;
@@ -154,8 +175,7 @@ class GameState extends ChangeNotifier {
     _apiKey = apiKey;
     _currentStepIndex = 0;
     _isFinished = false;
-    _station1Photos = {};
-    _station1Status = {};
+    _clearStation1InMemory();
     await _persistAll();
     notifyListeners();
   }
@@ -164,6 +184,7 @@ class GameState extends ChangeNotifier {
   /// advances. Completing the final station finishes the game.
   Future<void> completeCurrentStation() async {
     if (!hasStarted || _isFinished) return;
+    if (currentStation == 1) await _clearStation1Prefs();
     if (_currentStepIndex >= finalStepIndex) {
       _isFinished = true;
     } else {
@@ -172,6 +193,10 @@ class GameState extends ChangeNotifier {
     await _persistProgress();
     notifyListeners();
   }
+
+  /// A guide's `GUIDE|PASS` override: completes the current station
+  /// regardless of its state and advances (SPEC §3).
+  Future<void> applyGuidePass() => completeCurrentStation();
 
   // ---------------------------------------------------------------------------
   // Station 1 in-progress data
@@ -197,12 +222,41 @@ class GameState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setStation1Word(String slot, String word) async {
+    _station1Words[slot] = word;
+    await _prefs.setString(_kStation1Words, jsonEncode(_station1Words));
+    // No notify: the text field already shows the value.
+  }
+
+  Future<void> setStation1PendingSlot(String? slot) async {
+    _station1PendingSlot = slot;
+    if (slot == null) {
+      await _prefs.remove(_kStation1PendingSlot);
+    } else {
+      await _prefs.setString(_kStation1PendingSlot, slot);
+    }
+  }
+
   Future<void> clearStation1Progress() async {
+    await _clearStation1Prefs();
+    notifyListeners();
+  }
+
+  void _clearStation1InMemory() {
     _station1Photos = {};
     _station1Status = {};
-    await _prefs.remove(_kStation1Photos);
-    await _prefs.remove(_kStation1Status);
-    notifyListeners();
+    _station1Words = {};
+    _station1PendingSlot = null;
+  }
+
+  Future<void> _clearStation1Prefs() async {
+    _clearStation1InMemory();
+    await Future.wait([
+      _prefs.remove(_kStation1Photos),
+      _prefs.remove(_kStation1Status),
+      _prefs.remove(_kStation1Words),
+      _prefs.remove(_kStation1PendingSlot),
+    ]);
   }
 
   // ---------------------------------------------------------------------------
@@ -278,17 +332,37 @@ class GameState extends ChangeNotifier {
     }
   }
 
-  Future<void> adminCompleteCurrentStation() async {
+  /// Admin "Simulate Guide Pass": identical effect to scanning GUIDE|PASS.
+  Future<void> adminSimulateGuidePass() async {
     _requireAdmin();
-    await completeCurrentStation();
+    await applyGuidePass();
   }
 
   Future<void> adminFinishGame() async {
     _requireAdmin();
-    if (!hasStarted) return;
+    if (!hasStarted) {
+      _startStation = circularOrder.first;
+      await _prefs.setInt(_kStartStation, _startStation!);
+    }
     _currentStepIndex = finalStepIndex;
     _isFinished = true;
     await _persistProgress();
+    notifyListeners();
+  }
+
+  /// Returns to the Start Scan screen without wiping the stored group word /
+  /// API key (they stay pre-filled in Manual Start Config).
+  Future<void> adminShowStartScreen() async {
+    _requireAdmin();
+    _startStation = null;
+    _currentStepIndex = 0;
+    _isFinished = false;
+    await Future.wait([
+      _prefs.remove(_kStartStation),
+      _prefs.setInt(_kStepIndex, 0),
+      _prefs.setBool(_kIsFinished, false),
+      _clearStation1Prefs(),
+    ]);
     notifyListeners();
   }
 
@@ -320,16 +394,13 @@ class GameState extends ChangeNotifier {
     _apiKey = '';
     _currentStepIndex = 0;
     _isFinished = false;
-    _station1Photos = {};
-    _station1Status = {};
     await Future.wait([
       _prefs.remove(_kStartStation),
       _prefs.remove(_kGroupWord),
       _prefs.remove(_kApiKey),
       _prefs.remove(_kStepIndex),
       _prefs.remove(_kIsFinished),
-      _prefs.remove(_kStation1Photos),
-      _prefs.remove(_kStation1Status),
+      _clearStation1Prefs(),
     ]);
     notifyListeners();
   }
@@ -358,6 +429,11 @@ class GameState extends ChangeNotifier {
       _prefs.setDouble(_kFontScale, _fontScale),
       _prefs.setString(_kStation1Photos, jsonEncode(_station1Photos)),
       _prefs.setString(_kStation1Status, jsonEncode(_station1Status)),
+      _prefs.setString(_kStation1Words, jsonEncode(_station1Words)),
+      if (_station1PendingSlot != null)
+        _prefs.setString(_kStation1PendingSlot, _station1PendingSlot!)
+      else
+        _prefs.remove(_kStation1PendingSlot),
     ]);
   }
 }
