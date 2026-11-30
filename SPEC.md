@@ -26,7 +26,8 @@ All QR scanning uses `mobile_scanner`.
     - Example: `LETTER|ו`
 
 ## 4. AI Verification Service (Gemini 2.5 Flash)
-- **Endpoint:** `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey` (via `http` package).
+- **Endpoint:** `POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent` (via `http` package).
+- **Authentication:** Send the API key in the `x-goog-api-key: $apiKey` HTTP header — never as a URL query parameter, so it cannot leak through URL logging.
 - **Image Preprocessing:** Before sending, resize/compress captured images to max width `1024px` and JPEG quality `75` (using `image_picker` maxWidth/imageQuality).
 - **Response Contract:** Prompt Gemini to return **strict JSON only**:
   ```json
