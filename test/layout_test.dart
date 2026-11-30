@@ -103,6 +103,26 @@ void main() {
 
       testWidgets('station 7 phase A and B', (tester) async {
         await pump(tester, 7);
+        // Phase A image: full width, contain (no cropping).
+        // It's the first thing in Phase A: fully on screen without any
+        // scrolling, even at font scale 1.5, and above the instructions.
+        final imageFinder = find.byKey(const ValueKey('station7-image'));
+        expect(imageFinder, findsOneWidget);
+        final rect = tester.getRect(imageFinder);
+        expect(rect.top, greaterThanOrEqualTo(0));
+        expect(rect.bottom, lessThanOrEqualTo(_smallPhone.height));
+        expect(
+          rect.bottom,
+          lessThanOrEqualTo(tester.getRect(find.text('באנו חושך לגרש')).top),
+        );
+        final image = tester.widget<Image>(
+          find.descendant(of: imageFinder, matching: find.byType(Image)),
+        );
+        expect(image.fit, BoxFit.contain);
+        expect(
+          tester.getSize(find.byKey(const ValueKey('station7-image'))).width,
+          _smallPhone.width,
+        );
         await scrollThrough(tester);
         final start = find.text('התחל שאלות');
         await tester.ensureVisible(start);

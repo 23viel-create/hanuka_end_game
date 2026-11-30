@@ -1,4 +1,5 @@
 import '../state/game_state.dart';
+import '../utils/hebrew.dart';
 
 /// Parsed result of a scanned QR payload (SPEC §3, `|` delimited).
 sealed class QrPayload {
@@ -27,10 +28,18 @@ sealed class QrPayload {
         if (groupWord.isEmpty) {
           return const InvalidQr('מילת הקבוצה חסרה');
         }
+        // Must be one of the five words; niqqud is tolerated and the
+        // canonical spelling is stored.
+        final canonicalWord = GameState.groupWords
+            .where((w) => w == normalizeHebrew(groupWord))
+            .firstOrNull;
+        if (canonicalWord == null) {
+          return InvalidQr('מילת קבוצה לא מוכרת: $groupWord');
+        }
         if (apiKey.isEmpty) {
           return const InvalidQr('מפתח ה-API חסר');
         }
-        return StartQr(station, groupWord, apiKey);
+        return StartQr(station, canonicalWord, apiKey);
 
       case 'GUIDE':
         if (parts.length >= 2 && parts[1].toUpperCase() == 'PASS') {
@@ -39,10 +48,12 @@ sealed class QrPayload {
         return const InvalidQr('קוד מדריך לא מוכר');
 
       case 'LETTER':
-        if (parts.length < 2 || parts[1].runes.length != 1) {
+        // Exactly one Hebrew letter (final forms included); niqqud ignored.
+        final letter = parts.length < 2 ? '' : normalizeHebrew(parts[1]);
+        if (!RegExp(r'^[\u05D0-\u05EA]$').hasMatch(letter)) {
           return const InvalidQr('קוד אות לא חוקי');
         }
-        return LetterQr(parts[1]);
+        return LetterQr(letter);
 
       default:
         return const InvalidQr('קוד QR לא מוכר');

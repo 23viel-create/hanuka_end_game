@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -45,6 +47,44 @@ void main() {
     test('quiz has 10 valid questions', () {
       expect(station7Questions, hasLength(10));
       expect(station7Questions.every((q) => q.isValid), isTrue);
+      expect(
+        station7Questions.map((q) => q.question).toSet(),
+        hasLength(10),
+        reason: 'no duplicate questions',
+      );
+    });
+
+    test('quiz correct answers match the answer key', () {
+      // question → correct option text, as provided for the real image.
+      const key = {
+        'כמה סופגניות יש על הצלחת הלבנה?': '4',
+        'כמה סביבונים מונחים בקדמת השולחן?': '5',
+        'באיזה צבע הסביבון האמצעי?': 'ירוק',
+        'באיזה צבע הנר הכי ימני בחנוכייה?': 'לבן',
+        'באיזה צבע הנר הכי שמאלי בחנוכייה?': 'כחול',
+        'אילו שני פריטים מונחים בפינה השמאלית התחתונה של השולחן?': 'חרב וקשת',
+        'באיזה צד של החלון מופיע הירח?': 'צד ימין',
+        'באיזה צבע הווילונות שבצידי החלון?': 'כחול',
+        'כמה מטבעות זהב מונחים על השולחן מחוץ לקערה הכחולה?': '1',
+        'באיזה צבע הצלחת שעליה מונחות הסופגניות?': 'לבן',
+      };
+      expect(
+        station7Questions.map((q) => q.question).toSet(),
+        key.keys.toSet(),
+      );
+      for (final q in station7Questions) {
+        expect(q.options[q.correctIndex], key[q.question], reason: q.question);
+      }
+    });
+
+    test('station 7 image asset exists and is declared', () {
+      expect(station7ImageAsset, 'assets/images/hanukkah_quiz.jpg');
+      expect(File(station7ImageAsset).existsSync(), isTrue);
+      expect(File('assets/images/hanukkah_quiz.png').existsSync(), isFalse);
+      expect(
+        File('pubspec.yaml').readAsStringSync(),
+        contains('assets/images/'),
+      );
     });
 
     test('station 5 validation', () {
@@ -125,7 +165,10 @@ void main() {
       expect(gemini.calls, 1);
       expect(state.station1Status['ח'], 'passed');
       expect(state.station1Words['ח'], 'חנוכייה');
-      expect(state.station1Photos['ח'], '/fake/photo1.jpg');
+      // Copied out of the image_picker cache into the persistent store.
+      final path = state.station1Photos['ח']!;
+      expect(path, contains('/station1_photos/'));
+      expect(File(path).readAsBytesSync(), png);
     });
   });
 

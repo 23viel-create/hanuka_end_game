@@ -64,7 +64,10 @@ void main() {
       captured.url.path,
       '/v1beta/models/gemini-2.5-flash:generateContent',
     );
-    expect(captured.url.queryParameters['key'], 'KEY');
+    // API key goes in the header, never in the URL.
+    expect(captured.headers['x-goog-api-key'], 'KEY');
+    expect(captured.url.hasQuery, isFalse);
+    expect(captured.url.toString(), isNot(contains('KEY')));
     final body = jsonDecode(captured.body) as Map<String, dynamic>;
     final parts = body['contents'][0]['parts'] as List;
     expect(parts[1]['inline_data']['mime_type'], 'image/jpeg');
@@ -89,6 +92,26 @@ void main() {
         isTrue,
       );
     });
+  });
+
+  test('integer 1 means 1% (not scaled to 100) and fails', () {
+    final v = GeminiService.parseVerdictText(
+      '{"confidence": 1, "passed": false, "reason": "x"}',
+    );
+    expect(v.confidence, 1);
+    expect(v.passed, isFalse);
+    expect(
+      GeminiService.parseVerdictText(
+        '{"confidence": 1.0, "passed": false, "reason": "x"}',
+      ).confidence,
+      1,
+    );
+    expect(
+      GeminiService.parseVerdictText(
+        '{"confidence": 0.65, "passed": true, "reason": "x"}',
+      ).confidence,
+      65,
+    );
   });
 
   test('tolerates markdown fences, string numbers and fractions', () {
