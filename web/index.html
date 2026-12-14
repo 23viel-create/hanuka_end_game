@@ -43,6 +43,14 @@
       background: #FFF8E7;
       overscroll-behavior: none;
     }
+    /* IMPORTANT: Flutter positions its DOM (incl. platform views such as the
+       QR scanner's <video>) assuming LTR. With dir="rtl" inherited from
+       <html>, the camera preview was laid out ~2000px off-screen to the
+       left, so the scanner looked black. The app itself is RTL inside
+       Flutter (Directionality), so the page DOM stays LTR here. */
+    body {
+      direction: ltr;
+    }
   </style>
 </head>
 <body>
