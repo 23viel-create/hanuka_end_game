@@ -2,7 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../state/game_state.dart';
+import 'ready_screen.dart';
+import 'run_to_guide_screen.dart';
 import 'start_scan_screen.dart';
+import 'station_transition_screen.dart';
 import 'stations/station_screens.dart';
 import 'victory_screen.dart';
 
@@ -15,19 +18,24 @@ class HomeRouter extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<GameState>();
 
-    final Widget screen;
-    final String key;
-    if (!state.hasStarted) {
-      screen = const StartScanScreen();
-      key = 'start';
-    } else if (state.isFinished) {
-      screen = const VictoryScreen();
-      key = 'victory';
-    } else {
-      final station = state.currentStation!;
-      screen = stationScreenFor(station);
-      key = 'station-$station-${state.currentStepIndex}';
-    }
+    final (Widget screen, String key) = switch (state.phase) {
+      GamePhase.notStarted => (const StartScanScreen(), 'start'),
+      GamePhase.ready => (const ReadyScreen(), 'ready'),
+      GamePhase.station => (
+        stationScreenFor(state.currentStation!),
+        'station-${state.currentStation}-${state.currentStepIndex}',
+      ),
+      // Fixed values, so the fading-out screen keeps its own text.
+      GamePhase.transition => (
+        StationTransitionScreen(
+          completedStation: state.currentStation,
+          nextStation: state.nextStation,
+        ),
+        'transition-${state.currentStepIndex}',
+      ),
+      GamePhase.runToGuide => (const RunToGuideScreen(), 'run-to-guide'),
+      GamePhase.victory => (const VictoryScreen(), 'victory'),
+    };
 
     final currentKey = ValueKey(key);
     return AnimatedSwitcher(

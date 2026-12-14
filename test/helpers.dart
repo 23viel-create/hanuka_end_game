@@ -77,7 +77,7 @@ Station1PhotoStore tempPhotoStore() {
   addTearDown(() {
     if (dir.existsSync()) dir.deleteSync(recursive: true);
   });
-  return Station1PhotoStore(baseDirectory: () async => dir);
+  return Station1PhotoStore(baseDirectoryPath: () async => dir.path);
 }
 
 Future<GameState> pumpAt(
@@ -88,6 +88,8 @@ Future<GameState> pumpAt(
   FakeCapture? capture,
   String groupWord = 'מכבים',
   double fontScale = 1.0,
+  DateTime Function()? clock,
+  Future<void> Function(GameState state)? prepare,
   Size logicalSize = const Size(432, 960),
 }) async {
   tester.view.devicePixelRatio = 2.5;
@@ -96,7 +98,7 @@ Future<GameState> pumpAt(
 
   late GameState state;
   await tester.runAsync(() async {
-    state = await GameState.load(photoStore: tempPhotoStore());
+    state = await GameState.load(photoStore: tempPhotoStore(), clock: clock);
     await state.setFontScale(fontScale);
     state.unlockAdmin(GameState.adminPin);
     // station == null leaves the game un-started (Start Scan screen).
@@ -109,6 +111,7 @@ Future<GameState> pumpAt(
     }
     if (station != null) await state.adminJumpToStation(station);
     if (!keepAdmin) state.lockAdmin();
+    await prepare?.call(state);
   });
   final stub = gemini ?? GeminiStub([verdictPass]);
   final cap = capture ?? FakeCapture();

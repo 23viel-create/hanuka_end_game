@@ -135,3 +135,54 @@ class SuccessPanel extends StatelessWidget {
     );
   }
 }
+
+/// AI approved, but a guide must confirm before moving on (Station 4).
+class GuideConfirmPanel extends StatelessWidget {
+  const GuideConfirmPanel({super.key, this.aiReason});
+
+  final String? aiReason;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      color: Colors.green.shade50,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.check_circle, color: Colors.green.shade700),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'מעולה! ה-AI אישר את החנוכייה.',
+                    style: textTheme.titleMedium?.copyWith(
+                      color: Colors.green.shade900,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (aiReason != null && aiReason!.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(aiReason!, style: textTheme.bodyMedium),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              'עכשיו גשו למדריך וקבלו ממנו אישור לעבור לשלב הבא.',
+              style: textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            const GuidePassButton(style: GuidePassButtonStyle.filled),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -5,6 +5,7 @@ import '../models/station_info.dart';
 import '../services/gemini_service.dart';
 import '../state/game_state.dart';
 import '../theme.dart';
+import '../widgets/race_timer.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -278,7 +279,9 @@ class _AdminPanel extends StatelessWidget {
                         .indexed)
                   ChoiceChip(
                     label: Text(
-                      hasStarted ? 'תחנה $id  ·  ${i + 1}' : 'תחנה $id',
+                      hasStarted
+                          ? '${StationInfo.of(id).adminLabel}  ·  ${i + 1}'
+                          : StationInfo.of(id).adminLabel,
                     ),
                     selected: state.currentStation == id,
                     onSelected: (_) =>
@@ -296,6 +299,18 @@ class _AdminPanel extends StatelessWidget {
                   label: const Text('מסך פתיחה'),
                   onPressed: () =>
                       _actAndReturn(context, (s) => s.adminShowStartScreen()),
+                ),
+                ActionChip(
+                  avatar: const Icon(Icons.flag_outlined, size: 18),
+                  label: const Text('מסך "מוכנים"'),
+                  onPressed: () =>
+                      _actAndReturn(context, (s) => s.adminShowReady()),
+                ),
+                ActionChip(
+                  avatar: const Icon(Icons.directions_run, size: 18),
+                  label: const Text('רוצו למדריך'),
+                  onPressed: () =>
+                      _actAndReturn(context, (s) => s.adminShowRunToGuide()),
                 ),
                 ActionChip(
                   avatar: const Icon(Icons.emoji_events_outlined, size: 18),
@@ -316,7 +331,10 @@ class _AdminPanel extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed:
                       hasStarted &&
-                          (state.isFinished || state.currentStepIndex > 0)
+                          state.raceStarted &&
+                          (state.isFinished ||
+                              state.stationCompleted ||
+                              state.currentStepIndex > 0)
                       ? () =>
                             _actAndReturn(context, (s) => s.adminPreviousStep())
                       : null,
@@ -324,7 +342,9 @@ class _AdminPanel extends StatelessWidget {
                   label: const Text('שלב קודם'),
                 ),
                 OutlinedButton.icon(
-                  onPressed: hasStarted && !state.isFinished
+                  // Only where a GUIDE|PASS does something: on a station, or
+                  // on the Run-to-guide screen (stops the clock).
+                  onPressed: state.guidePassApplies
                       ? () => _actAndReturn(
                           context,
                           (s) => s.adminSimulateGuidePass(),
@@ -431,8 +451,17 @@ class _StatusTableState extends State<_StatusTable> {
       ('תחנת התחלה', s.startStation?.toString() ?? '—'),
       ('מסלול', s.route.isEmpty ? '—' : s.route.join(' ← ')),
       ('שלב נוכחי', '${s.currentStepIndex} (${s.currentStepIndex + 1}/7)'),
-      ('תחנה נוכחית', current == null ? '—' : StationInfo.of(current).title),
-      ('הסתיים', s.isFinished ? 'כן' : 'לא'),
+      (
+        'תחנה נוכחית',
+        current == null ? '—' : StationInfo.of(current).adminLabel,
+      ),
+      ('מסך נוכחי', _phaseLabel(s.phase)),
+      (
+        'זמן מרוץ',
+        s.raceElapsed == null
+            ? 'לא התחיל'
+            : formatRaceTime(s.raceElapsed!) + (s.isFinished ? ' (סופי)' : ''),
+      ),
       ('מילת קבוצה', s.groupWord.isEmpty ? '—' : s.groupWord),
       ('תמונות תחנה 1', '${s.station1Photos.length}'),
     ];
@@ -467,6 +496,15 @@ class _StatusTableState extends State<_StatusTable> {
       ],
     );
   }
+
+  static String _phaseLabel(GamePhase phase) => switch (phase) {
+    GamePhase.notStarted => 'פתיחה (סריקה)',
+    GamePhase.ready => 'מוכנים',
+    GamePhase.station => 'תחנה',
+    GamePhase.transition => 'מעבר בין תחנות',
+    GamePhase.runToGuide => 'רוצו למדריך',
+    GamePhase.victory => 'ניצחון',
+  };
 
   Widget _row(String label, Widget value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2),
@@ -539,6 +577,8 @@ class _TeamEditorState extends State<_TeamEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DropdownButtonFormField<int>(
+          // Long station names must shrink, not overflow, on small phones.
+          isExpanded: true,
           initialValue: _start,
           decoration: const InputDecoration(
             labelText: 'תחנת התחלה',
@@ -546,12 +586,19 @@ class _TeamEditorState extends State<_TeamEditor> {
           ),
           items: [
             for (final id in GameState.circularOrder)
-              DropdownMenuItem(value: id, child: Text('תחנה $id')),
+              DropdownMenuItem(
+                value: id,
+                child: Text(
+                  StationInfo.of(id).adminLabel,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
           ],
           onChanged: (v) => setState(() => _start = v ?? _start),
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
+          isExpanded: true,
           initialValue: _word,
           decoration: const InputDecoration(
             labelText: 'מילת קבוצה (לתחנה 5)',

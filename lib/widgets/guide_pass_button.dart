@@ -16,11 +16,15 @@ class GuidePassButton extends StatelessWidget {
     super.key,
     this.onPassed,
     this.style = GuidePassButtonStyle.outlined,
+    this.label = defaultLabel,
+    this.icon = Icons.support_agent,
   });
 
-  static const String label = 'אישור מדריך (סריקת QR)';
+  static const String defaultLabel = 'אישור מדריך (סריקת QR)';
 
   final GuidePassButtonStyle style;
+  final String label;
+  final IconData icon;
 
   /// Called just before the station is completed, so a station can clean up
   /// its in-progress data. The game then advances automatically.
@@ -28,12 +32,9 @@ class GuidePassButton extends StatelessWidget {
 
   Future<void> _complete(BuildContext context) async {
     final state = context.read<GameState>();
-    final messenger = ScaffoldMessenger.of(context);
     await onPassed?.call();
+    // The router then shows the Transition / Victory screen.
     await state.applyGuidePass();
-    messenger.showSnackBar(
-      const SnackBar(content: Text('אישור מדריך התקבל – ממשיכים לתחנה הבאה!')),
-    );
   }
 
   Future<void> _scan(BuildContext context) async {
@@ -83,8 +84,8 @@ class GuidePassButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     void onPressed() => _onPressed(context);
-    const icon = Icon(Icons.support_agent);
-    const text = Text(label);
+    final icon = Icon(this.icon);
+    final text = Text(label, textAlign: TextAlign.center);
     return switch (style) {
       GuidePassButtonStyle.filled => FilledButton.icon(
         style: FilledButton.styleFrom(

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -216,13 +215,10 @@ Respond with strict JSON only, no markdown, exactly this shape:
           GeminiErrorType.timeout,
           'הבדיקה לוקחת יותר מדי זמן. בדקו את החיבור לאינטרנט ונסו שוב.',
         );
-      } on SocketException catch (e) {
-        lastError = GeminiException(
-          GeminiErrorType.network,
-          'אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב.',
-          details: e.toString(),
-        );
       } on http.ClientException catch (e) {
+        // Covers every platform without dart:io: on native, IOClient wraps
+        // SocketException in a ClientException subclass; on Web,
+        // BrowserClient throws ClientException for network/CORS failures.
         lastError = GeminiException(
           GeminiErrorType.network,
           'אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב.',
