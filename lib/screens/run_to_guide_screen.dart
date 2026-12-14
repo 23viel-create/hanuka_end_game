@@ -4,6 +4,8 @@ import '../theme.dart';
 import '../widgets/guide_pass_button.dart';
 import '../widgets/race_timer.dart';
 import '../widgets/settings_button.dart';
+import '../widgets/feedback_on_mount.dart';
+import '../services/feedback_service.dart';
 
 /// After the final station: the clock is still running until a guide scans
 /// GUIDE|PASS here (or Admin simulates it), which records the finish time.
@@ -32,6 +34,7 @@ class RunToGuideScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
+                  const FeedbackOnMount(cue: FeedbackCue.success),
                   const Icon(
                     Icons.directions_run,
                     size: 88,

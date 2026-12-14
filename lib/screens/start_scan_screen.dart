@@ -6,6 +6,7 @@ import '../state/game_state.dart';
 import '../theme.dart';
 import '../widgets/settings_button.dart';
 import 'qr_scanner_screen.dart';
+import '../services/feedback_service.dart';
 
 /// First screen: the team scans its `START|<station>|<word>|<apiKey>` QR,
 /// which initializes [GameState]; the root router then opens the first
@@ -66,7 +67,10 @@ class StartScanScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 32),
                 FilledButton.icon(
-                  onPressed: () => _scan(context),
+                  onPressed: () {
+                    FeedbackService.unlock();
+                    _scan(context);
+                  },
                   icon: const Icon(Icons.qr_code_scanner),
                   label: const Text('סריקת קוד התחלה'),
                 ),

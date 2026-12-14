@@ -10,6 +10,7 @@ import '../services/station_services.dart';
 import '../state/game_state.dart';
 import 'station_scaffold.dart';
 import 'verification_feedback.dart';
+import '../services/feedback_service.dart';
 
 /// Generic single-photo AI station (Stations 2, 3, 4, 6):
 /// instructions → camera → preview → Gemini check → success / fallback.
@@ -110,6 +111,9 @@ class _PhotoVerificationStationState extends State<PhotoVerificationStation> {
       }
       setState(() {
         _phase = verdict.passed ? _Phase.passed : _Phase.failed;
+        FeedbackService.play(
+          verdict.passed ? FeedbackCue.success : FeedbackCue.error,
+        );
         _technicalFailure = false;
         _message = verdict.reason.isNotEmpty
             ? verdict.reason
@@ -117,6 +121,7 @@ class _PhotoVerificationStationState extends State<PhotoVerificationStation> {
       });
     } on GeminiException catch (e) {
       if (!mounted) return;
+      FeedbackService.play(FeedbackCue.error);
       setState(() {
         _phase = _Phase.failed;
         _technicalFailure = e.isRetryable;

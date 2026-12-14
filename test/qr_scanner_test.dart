@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hanukkah_hunt/screens/qr_scanner_screen.dart';
+import 'package:hanukkah_hunt/services/feedback_service.dart';
 import 'package:hanukkah_hunt/services/qr_parser.dart';
 import 'package:hanukkah_hunt/state/game_state.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'feedback_recorder.dart';
 
 /// Fake camera backend standing in for the Android / browser plugin.
 class FakeScannerPlatform extends MobileScannerPlatform {
@@ -282,5 +285,6 @@ void main() {
     expect(result?.groupWord, 'חנוכה');
     expect(find.byKey(const ValueKey('camera-view')), findsNothing);
     expect(platform.stops, greaterThanOrEqualTo(1), reason: 'camera released');
+    expect(feedbackRecorder.cues.last, FeedbackCue.scan);
   });
 }

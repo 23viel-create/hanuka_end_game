@@ -8,6 +8,7 @@ import '../../data/station7_questions.dart';
 import '../../state/game_state.dart';
 import '../../theme.dart';
 import '../../widgets/station_scaffold.dart';
+import '../../services/feedback_service.dart';
 
 /// Station 7 — באנו חושך לגרש (quiz, no AI).
 /// Phase A: study the image. Phase B: 3 random questions in a row, 10s each.
@@ -88,6 +89,7 @@ class _Station7ScreenState extends State<Station7Screen>
       _tapped = option;
       _feedback = correct ? _Feedback.correct : _Feedback.wrong;
     });
+    FeedbackService.play(correct ? FeedbackCue.success : FeedbackCue.error);
     if (correct) _advanceTimer = Timer(correctPause, _advance);
   }
 
@@ -110,6 +112,7 @@ class _Station7ScreenState extends State<Station7Screen>
 
   void _onTimeout() {
     if (_round == null || _done || _feedback != _Feedback.none) return;
+    FeedbackService.play(FeedbackCue.error);
     setState(() => _feedback = _Feedback.timeout);
   }
 

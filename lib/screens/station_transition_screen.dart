@@ -6,6 +6,8 @@ import '../state/game_state.dart';
 import '../theme.dart';
 import '../widgets/race_timer.dart';
 import '../widgets/settings_button.dart';
+import '../widgets/feedback_on_mount.dart';
+import '../services/feedback_service.dart';
 
 /// Shown after a station is completed (AI, puzzle or guide pass): celebrates
 /// and tells the team where to go physically next. Its state is persisted
@@ -47,6 +49,7 @@ class StationTransitionScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  const FeedbackOnMount(cue: FeedbackCue.success),
                   const SizedBox(height: 8),
                   const _SuccessBadge(),
                   const SizedBox(height: 16),

@@ -6,6 +6,7 @@ import '../state/game_state.dart';
 import '../theme.dart';
 import '../widgets/settings_button.dart';
 import '../widgets/station_scaffold.dart';
+import '../services/feedback_service.dart';
 
 /// Pre-race screen shown after the START QR: welcome, first destination,
 /// how to play, and "התחל מרוץ!" which starts the race clock.
@@ -86,7 +87,10 @@ class ReadyScreen extends StatelessWidget {
                 backgroundColor: AppColors.gold,
                 foregroundColor: AppColors.ink,
               ),
-              onPressed: state.startRace,
+              onPressed: () {
+                FeedbackService.unlock();
+                state.startRace();
+              },
               icon: const Icon(Icons.flag),
               label: const Text('התחל מרוץ!'),
             ),

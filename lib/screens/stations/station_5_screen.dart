@@ -8,6 +8,7 @@ import '../../theme.dart';
 import '../../utils/hebrew.dart';
 import '../../widgets/station_scaffold.dart';
 import '../qr_scanner_screen.dart';
+import '../../services/feedback_service.dart';
 
 /// Station 5 (FINAL) — חידת השמש והברקודים. Deterministic, no AI:
 /// typed word must equal the team's groupWord AND the scanned
@@ -55,6 +56,7 @@ class _Station5ScreenState extends State<Station5Screen> {
       state.groupWord,
     );
     if (wordError != null) {
+      FeedbackService.play(FeedbackCue.error);
       setState(() => _error = wordError);
       return;
     }
@@ -75,6 +77,7 @@ class _Station5ScreenState extends State<Station5Screen> {
     if (Station5Screen.isCorrectLetter(scanned.letter, state.groupWord)) {
       await state.completeCurrentStation();
     } else {
+      FeedbackService.play(FeedbackCue.error);
       setState(
         () => _error =
             'האות ${scanned.letter} אינה האות הנכונה. חשבו שוב על הרמז...',

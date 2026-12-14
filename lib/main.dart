@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'screens/home_router.dart';
 import 'state/game_state.dart';
 import 'theme.dart';
+import 'services/feedback_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,11 +34,17 @@ class HanukkahHuntApp extends StatelessWidget {
       // including dialogs and pushed screens.
       builder: (context, child) {
         final mq = MediaQuery.of(context);
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: MediaQuery(
-            data: mq.copyWith(textScaler: TextScaler.linear(fontScale)),
-            child: child ?? const SizedBox.shrink(),
+        // Any tap (pointer-up = a real user gesture for the browser)
+        // unlocks web audio, so later sounds are allowed to play.
+        return Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerUp: (_) => FeedbackService.unlock(),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: MediaQuery(
+              data: mq.copyWith(textScaler: TextScaler.linear(fontScale)),
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         );
       },

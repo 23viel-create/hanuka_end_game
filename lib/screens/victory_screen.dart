@@ -6,6 +6,8 @@ import '../theme.dart';
 import '../widgets/fireworks.dart';
 import '../widgets/race_timer.dart';
 import '../widgets/settings_button.dart';
+import '../widgets/feedback_on_mount.dart';
+import '../services/feedback_service.dart';
 
 /// Shown once a guide stopped the race clock: fireworks, the official final
 /// time, and the Settings gear (so an admin can reset for the next team).
@@ -39,6 +41,7 @@ class VictoryScreen extends StatelessWidget {
             ),
           ),
           const Positioned.fill(child: Fireworks()),
+          const FeedbackOnMount(cue: FeedbackCue.victory),
           SafeArea(
             child: Center(
               child: SingleChildScrollView(

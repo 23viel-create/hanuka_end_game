@@ -13,6 +13,7 @@ import '../../theme.dart';
 import '../../utils/hebrew.dart';
 import '../../widgets/station_scaffold.dart';
 import '../../widgets/verification_feedback.dart';
+import '../../services/feedback_service.dart';
 
 /// Station 1 — צייד האותיות: one photo + Hebrew word per letter of
 /// "חנוכה". Each slot's word and status are persisted in [GameState]; the
@@ -195,6 +196,7 @@ class _Station1ScreenState extends State<Station1Screen> {
     if (!mounted) return;
     if (localError != null || bytes == null) {
       setState(() => _reasons[letter] = localError ?? 'צלמו תמונה קודם');
+      FeedbackService.play(FeedbackCue.error);
       await state.setStation1Status(letter, Station1Screen.statusFailed);
       return;
     }
@@ -220,6 +222,11 @@ class _Station1ScreenState extends State<Station1Screen> {
       status = Station1Screen.statusFailed;
       reason = e.messageHe;
     }
+    FeedbackService.play(
+      status == Station1Screen.statusPassed
+          ? FeedbackCue.success
+          : FeedbackCue.error,
+    );
     await state.setStation1Status(letter, status);
     if (!mounted) return;
     setState(() {

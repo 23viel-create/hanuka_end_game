@@ -9,6 +9,7 @@ import '../services/camera_gate.dart';
 import '../services/qr_parser.dart';
 import '../state/game_state.dart';
 import '../theme.dart';
+import '../services/feedback_service.dart';
 
 /// Opens the full-screen QR scanner and resolves with the first scanned
 /// payload of type [T] that passes [validate], or null if the user backs out.
@@ -245,6 +246,7 @@ class _QrScannerScreenState<T extends QrPayload>
       return false;
     }
     _done = true;
+    FeedbackService.play(FeedbackCue.scan);
     CameraGate.track(_controller.stop());
     Navigator.of(context).pop(payload as T);
     return true;

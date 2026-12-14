@@ -202,8 +202,13 @@ class GameState extends ChangeNotifier {
     final frozen = _raceElapsedMs;
     if (frozen != null) return Duration(milliseconds: frozen);
     final end = _raceEndTimeMs ?? _clock().millisecondsSinceEpoch;
-    return Duration(milliseconds: (end - start).clamp(0, 1 << 52));
+    return Duration(milliseconds: _nonNegative(end - start));
   }
+
+  /// Floors a millisecond difference at 0 (e.g. if the device clock moved
+  /// backwards). Deliberately not `clamp(0, 1 << 52)`: on the web, int
+  /// shifts are 32-bit, so `1 << 52` is 0 and every race time became 00:00.
+  static int _nonNegative(int ms) => ms < 0 ? 0 : ms;
 
   GamePhase get phase {
     if (!hasStarted) return GamePhase.notStarted;
@@ -311,7 +316,7 @@ class GameState extends ChangeNotifier {
     final start = _raceStartTimeMs!;
     final end = _clock().millisecondsSinceEpoch;
     _raceEndTimeMs = end;
-    _raceElapsedMs = (end - start).clamp(0, 1 << 52);
+    _raceElapsedMs = _nonNegative(end - start);
     _isFinished = true;
     await _persistProgress();
     notifyListeners();
@@ -535,7 +540,7 @@ class GameState extends ChangeNotifier {
     _raceStartTimeMs ??= _clock().millisecondsSinceEpoch;
     final end = _raceEndTimeMs ?? _clock().millisecondsSinceEpoch;
     _raceEndTimeMs = end;
-    _raceElapsedMs = (end - _raceStartTimeMs!).clamp(0, 1 << 52);
+    _raceElapsedMs = _nonNegative(end - _raceStartTimeMs!);
     _isFinished = true;
     await _persistProgress();
     notifyListeners();
