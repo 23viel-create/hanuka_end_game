@@ -23,7 +23,7 @@ All QR scanning uses `mobile_scanner`.
     - Example: `START|4|חנוכה|AIzaSy...`
     - Valid `startStationId`: `4`, `1`, `2`, `7`, `3`, `6`.
 2. **Guide Override QR:** `GUIDE|PASS`
-    - On a station: immediately completes it (→ Transition Screen).
+    - On a station: immediately completes it (→ Transition Screen). Optional on regular stations, which also complete on their own.
     - On the Run to Guide Screen: stops the race timer (→ Victory Screen).
     - Elsewhere (Ready / Transition / Victory): no effect.
 3. **Station 5 Letter QR:** `LETTER|<singleHebrewChar>`
@@ -53,6 +53,8 @@ Accessible from an AppBar gear icon on every screen:
 
 ## 6. The 7 Stations
 
+- **Autonomous regular stations:** Stations 1, 2, 3, 4, 6 and 7 complete on their own — on AI approval (1, 2, 3, 4, 6) or on passing the quiz (7) — and go straight to the Transition Screen (or to Station 5 after the 6th station). No guide scan is required. Every one of them keeps the optional "אישור מדריך (סריקת QR)" button (`GUIDE|PASS`) as a fallback when the AI or the team gets stuck.
+- **Guide required only in the finale:** Station 5 (the team collects the 15 letter cards from the central guide) and the Run to Guide Screen (only the guide's `GUIDE|PASS` stops the race timer → Victory).
 - **Physical photo stations (2, 3, 6)** show numbered steps:
     1. גשו לתחנה הפיזית ובצעו את המשימה.
     2. לאחר שסיימתם, צלמו את התוצאה באפליקציה לאישור ה-AI.
@@ -70,9 +72,9 @@ Accessible from an AppBar gear icon on every screen:
     - Instructions: Build a cup tower of 44 cups representing the candles lit each night of Hanukkah.
     - AI verifies a tall cup tower (`>= 60%`). Prominent Guide QR button.
 - **Station 4 — אתגר מקלות הסושי:**
-    - Instructions: Place 8 candles + Shamash into a Hanukkiah using chopsticks (guide supervises).
-    - Numbered steps: (1) גשו פיזית לתחנת החנוכייה ומקלות הסושי. (2) הכניסו 8 נרות ושמש לחנוכייה באמצעות מקלות סושי בלבד (בפיקוח מדריך). (3) צלמו את החנוכייה המוכנה, ולאחר ההצלחה גשו למדריך וקבלו ממנו אישור לעבור לשלב הבא.
-    - Photo capture + AI verifies a Hanukkiah with 8 candles and a Shamash (`>= 60%`). An AI pass does **not** complete the station by itself: the team is sent to the guide, whose `GUIDE|PASS` completes it.
+    - Instructions: Place 8 candles + Shamash into a Hanukkiah using chopsticks only.
+    - Numbered steps: (1) גשו פיזית לתחנת החנוכייה ומקלות הסושי. (2) הכניסו 8 נרות ושמש לחנוכייה באמצעות מקלות סושי בלבד. (3) צלמו את החנוכייה המוכנה לאישור ה-AI – ברגע שהיא מאושרת עוברים לשלב הבא. אם ה-AI לא אישר, מדריך יכול לאשר לכם מעבר.
+    - Photo capture + AI verifies a Hanukkiah with 8 candles and a Shamash (`>= 60%`). AI approval completes the station immediately (no guide scan); the optional Guide QR override remains available.
 - **Station 5 (FINAL) — המילה הסודית (Deterministic, No AI):**
     - Prominent top callout: "עוד לא קיבלתם קלפים? גשו למדריך המרכזי כדי לקבל את חבילת 15 קלפי האותיות של הקבוצה שלכם".
     - Displays a Hanukkah riddle story containing the 5 possible group words (`חנוכה`, `מכבים`, `מלחמה`, `חשמונאי`, `שלהבת`), ending with the hint: "תזכרו שמותר להשתמש רק בשמש".

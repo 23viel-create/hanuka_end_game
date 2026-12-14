@@ -12,7 +12,6 @@ class PhotoStationContent {
     required this.instructions,
     required this.steps,
     required this.aiTask,
-    this.guideConfirmsAfterSuccess = false,
   });
 
   final int id;
@@ -24,10 +23,6 @@ class PhotoStationContent {
   /// Numbered physical steps: where to go and what to do, in order.
   final List<String> steps;
   final String aiTask;
-
-  /// When true, an AI pass does not finish the station by itself: the team
-  /// is sent to the guide, whose GUIDE|PASS completes it (Station 4).
-  final bool guideConfirmsAfterSuccess;
 }
 
 /// Shared numbered steps for the physical photo stations (2, 3, 6).
@@ -96,10 +91,9 @@ const Map<int, PhotoStationContent> photoStations = {
     instructions: [],
     steps: [
       'גשו פיזית לתחנת החנוכייה ומקלות הסושי.',
-      'הכניסו 8 נרות ושמש לחנוכייה באמצעות מקלות סושי בלבד (בפיקוח מדריך).',
-      'צלמו את החנוכייה המוכנה, ולאחר ההצלחה גשו למדריך וקבלו ממנו אישור לעבור לשלב הבא.',
+      'הכניסו 8 נרות ושמש לחנוכייה באמצעות מקלות סושי בלבד.',
+      'צלמו את החנוכייה המוכנה לאישור ה-AI – ברגע שהיא מאושרת עוברים לשלב הבא. אם ה-AI לא אישר, מדריך יכול לאשר לכם מעבר.',
     ],
-    guideConfirmsAfterSuccess: true,
     aiTask:
         'The photo shows a Hanukkiah (Hanukkah menorah) with 8 candles in the '
         'regular holders plus a Shamash candle in the distinct (usually higher '

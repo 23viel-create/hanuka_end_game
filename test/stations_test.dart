@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'helpers.dart';
 
 import 'package:hanukkah_hunt/data/station5_riddle.dart';
+import 'package:hanukkah_hunt/data/station_content.dart';
 import 'package:hanukkah_hunt/data/station7_questions.dart';
 import 'package:hanukkah_hunt/models/station_info.dart';
 import 'package:hanukkah_hunt/screens/run_to_guide_screen.dart';
@@ -165,24 +166,49 @@ void main() {
       expect(state.currentStation, 7);
     });
 
-    testWidgets('station 4: AI pass still needs the guide', (tester) async {
-      final state = await pumpAt(tester, station: 4);
-      expect(
-        find.text('גשו פיזית לתחנת החנוכייה ומקלות הסושי.'),
-        findsOneWidget,
-      );
-      await tapText(tester, 'צלמו תמונה');
-      expect(state.phase, GamePhase.station, reason: 'not done yet');
-      expect(find.text('מעולה! ה-AI אישר את החנוכייה.'), findsOneWidget);
-      expect(
-        find.text('עכשיו גשו למדריך וקבלו ממנו אישור לעבור לשלב הבא.'),
-        findsOneWidget,
-      );
-      expect(find.text('אישור מדריך (סריקת QR)'), findsOneWidget);
-      // The guide's pass completes it.
-      await tester.runAsync(state.applyGuidePass);
-      await tester.pumpAndSettle();
-      expect(state.phase, GamePhase.transition);
+    for (final id in [2, 3, 4, 6]) {
+      testWidgets('station $id: AI approval completes it — no guide scan', (
+        tester,
+      ) async {
+        final state = await pumpAt(tester, station: id);
+        await tapText(tester, 'צלמו תמונה');
+        expect(state.phase, GamePhase.transition);
+        expect(state.currentStation, id);
+        expect(find.text('המשך לתחנה הבאה'), findsOneWidget);
+        expect(find.textContaining('גשו למדריך וקבלו'), findsNothing);
+      });
+    }
+
+    for (final id in [4, 3]) {
+      testWidgets('station $id: optional guide override still works', (
+        tester,
+      ) async {
+        final state = await pumpAt(
+          tester,
+          station: id,
+          gemini: GeminiStub([verdictFail]),
+          keepAdmin: true,
+        );
+        // Available before any photo...
+        expect(find.text('אישור מדריך (סריקת QR)'), findsOneWidget);
+        // ...and after an AI rejection (inside the failure panel).
+        await tapText(tester, 'צלמו תמונה');
+        expect(state.phase, GamePhase.station);
+        expect(find.text('אישור מדריך (סריקת QR)'), findsOneWidget);
+        // The guide's pass (simulated here) advances the team.
+        await tapText(tester, 'אישור מדריך (סריקת QR)');
+        await tapText(tester, 'סימולציית מעבר מדריך (מנהל)');
+        expect(state.phase, GamePhase.transition);
+      });
+    }
+
+    test('no regular station instructs players to get guide approval', () {
+      for (final c in photoStations.values) {
+        for (final line in [...c.instructions, ...c.steps]) {
+          expect(line, isNot(contains('קבלו ממנו אישור')), reason: c.title);
+          expect(line, isNot(contains('בפיקוח מדריך')), reason: c.title);
+        }
+      }
     });
 
     testWidgets('verdictFail shows reason, retry and guide override', (

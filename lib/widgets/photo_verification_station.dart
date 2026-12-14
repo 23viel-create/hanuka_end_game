@@ -24,7 +24,7 @@ class PhotoVerificationStation extends StatefulWidget {
       _PhotoVerificationStationState();
 }
 
-enum _Phase { idle, verifying, passed, failed }
+enum _Phase { idle, verifying, failed }
 
 class _PhotoVerificationStationState extends State<PhotoVerificationStation> {
   late final StationServices _services = StationServices.of(context);
@@ -104,20 +104,19 @@ class _PhotoVerificationStationState extends State<PhotoVerificationStation> {
         task: widget.content.aiTask,
       );
       if (!mounted) return;
-      if (verdict.passed && !widget.content.guideConfirmsAfterSuccess) {
-        // Straight to the Transition screen, which does the celebrating.
+      if (verdict.passed) {
+        // AI approval completes the station on its own (no guide scan
+        // needed): straight to the Transition screen, which celebrates.
         await context.read<GameState>().completeCurrentStation();
         return;
       }
+      FeedbackService.play(FeedbackCue.error);
       setState(() {
-        _phase = verdict.passed ? _Phase.passed : _Phase.failed;
-        FeedbackService.play(
-          verdict.passed ? FeedbackCue.success : FeedbackCue.error,
-        );
+        _phase = _Phase.failed;
         _technicalFailure = false;
         _message = verdict.reason.isNotEmpty
             ? verdict.reason
-            : (verdict.passed ? 'מעולה!' : 'התמונה לא אושרה. נסו שוב.');
+            : 'התמונה לא אושרה. נסו שוב.';
       });
     } on GeminiException catch (e) {
       if (!mounted) return;
@@ -137,7 +136,9 @@ class _PhotoVerificationStationState extends State<PhotoVerificationStation> {
     final c = widget.content;
     return StationScaffold(
       stationId: c.id,
-      showGuideButton: _phase != _Phase.failed && _phase != _Phase.passed,
+      // The optional guide override is always reachable: at the bottom, or
+      // inside the failure panel.
+      showGuideButton: _phase != _Phase.failed,
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -149,15 +150,13 @@ class _PhotoVerificationStationState extends State<PhotoVerificationStation> {
           const SizedBox(height: 16),
           _PhotoPreview(
             image: _image,
-            enabled: _phase != _Phase.verifying && _phase != _Phase.passed,
+            enabled: _phase != _Phase.verifying,
             onCapture: _takePhoto,
           ),
           const SizedBox(height: 16),
           switch (_phase) {
             _Phase.idle => const SizedBox.shrink(),
             _Phase.verifying => const VerifyingIndicator(),
-            // Only reached when a guide must confirm (Station 4).
-            _Phase.passed => GuideConfirmPanel(aiReason: _message),
             _Phase.failed => FailurePanel(
               message: _message ?? 'התמונה לא אושרה.',
               onRetry: _retry,
