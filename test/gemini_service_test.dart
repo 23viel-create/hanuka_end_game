@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -182,7 +181,7 @@ void main() {
     final e = await _expectError(
       _service((_) async {
         calls++;
-        throw const SocketException('no route');
+        throw http.ClientException('no route');
       }).verifyImage(image: _jpeg, task: 't'),
     );
     expect(calls, 2);

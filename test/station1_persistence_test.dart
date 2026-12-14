@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hanukkah_hunt/services/station1_photo_store.dart';
+import 'package:hanukkah_hunt/services/station1_photo_store_memory.dart';
 import 'package:hanukkah_hunt/state/game_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,7 +15,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     tmp = Directory.systemTemp.createTempSync('station1_store_');
-    store = Station1PhotoStore(baseDirectory: () async => tmp);
+    store = Station1PhotoStore(baseDirectoryPath: () async => tmp.path);
   });
   tearDown(() {
     if (tmp.existsSync()) tmp.deleteSync(recursive: true);
@@ -103,5 +104,29 @@ void main() {
       await s.startGame(startStation: 2, groupWord: 'מכבים', apiKey: 'k');
       expect(storeDir().existsSync(), isFalse);
     });
+  });
+
+  group('Web memory store', () {
+    test('keeps bytes for the session; replace and clear work', () async {
+      final mem = MemoryStation1PhotoStore();
+      final a = await mem.save('ח', bytes);
+      expect(a, startsWith('memory://'));
+      expect(await mem.read(a), bytes);
+
+      final b = await mem.save('ח', Uint8List.fromList([9]), replacing: a);
+      expect(await mem.read(a), isNull, reason: 'old photo replaced');
+      expect(await mem.read(b), [9]);
+
+      await mem.clearAll();
+      expect(await mem.read(b), isNull);
+    });
+
+    test(
+      'a fresh store (e.g. after a page reload) has no old photos',
+      () async {
+        final key = await MemoryStation1PhotoStore().save('ח', bytes);
+        expect(await MemoryStation1PhotoStore().read(key), isNull);
+      },
+    );
   });
 }

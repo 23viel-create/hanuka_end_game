@@ -103,3 +103,12 @@ Accessible from an AppBar gear icon on every screen:
     - A large "המשך לתחנה הבאה" button advances `currentStepIndex`. Being on this screen is persisted (`stationCompleted`).
 - **Run to Guide Screen (`RunToGuideScreen`):** After Station 5. The timer keeps running (large live display) with the header "סיימתם את כל המשימות! רוצו עכשיו למדריך כדי לעצור את הטיימר ולסיים את המירוץ!" and a "סריקת מדריך לעצירת הטיימר" button that scans `GUIDE|PASS` (Admin Mode can simulate it). Only then are `raceEndTimeMs` and the frozen `raceElapsedMs` saved and the Victory Screen shown.
 - **Victory Screen:** Lightweight fireworks / sparkles animation (`CustomPainter` + `AnimationController`; static when the system's reduce-animations setting is on), "הצלחתם את כל המירוץ!", and a highlighted card with the official final race time. The Settings gear stays available so an admin can reset for the next team.
+
+## 8. Platforms: Android + Mobile Web
+
+- **Targets:** Android (native) and Flutter Web for mobile browsers (iOS Safari, Android Chrome). `web/index.html` is `<html lang="he" dir="rtl">` with a Hebrew title and a mobile viewport (`viewport-fit=cover`, no pinch-zoom; the app has its own font-size setting).
+- **No `dart:io` on Web:** `lib/` imports `dart:io` / `path_provider` only in `station1_photo_store_io.dart`, selected by a conditional import (`if (dart.library.io)`). Network errors are handled via `http.ClientException`, which covers both native sockets and browser fetch failures.
+- **Station 1 photos:** On Android, saved as files in the app documents directory (survive restarts). On Web, kept in memory for the browser session only — raw images are never written to `shared_preferences` / `localStorage` (≈5MB quota). Each letter's status and word are still persisted, so after a page reload approved letters stay approved and only un-approved photos are retaken. All photo previews render from bytes (`Image.memory`).
+- **Camera:** `image_picker` (`maxWidth: 1024`, `imageQuality: 75`) and `mobile_scanner` both work in mobile browsers; `ImagePicker.retrieveLostData()` is called on Android only. Camera access in browsers requires the app to be served over **HTTPS**.
+- **Build:** `flutter build web --release` → `build/web/` (static files; any HTTPS static host). Serve from a sub-path with `--base-href /path/`.
+

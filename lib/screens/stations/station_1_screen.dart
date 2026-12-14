@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -15,9 +14,10 @@ import '../../utils/hebrew.dart';
 import '../../widgets/station_scaffold.dart';
 import '../../widgets/verification_feedback.dart';
 
-/// Station 1 — צילום לפי אותיות: one photo + Hebrew word per letter of
-/// "חנוכה". Each slot's photo path, word and status are persisted in
-/// [GameState] so closing the app never loses progress.
+/// Station 1 — צייד האותיות: one photo + Hebrew word per letter of
+/// "חנוכה". Each slot's word and status are persisted in [GameState]; the
+/// photo itself lives in [GameState.photoStore] (files on Android, memory on
+/// Web) and is always shown from bytes (Image.memory), so no `dart:io`.
 class Station1Screen extends StatefulWidget {
   const Station1Screen({super.key});
 
@@ -52,7 +52,35 @@ class _Station1ScreenState extends State<Station1Screen> {
         text: state.station1Words[letter] ?? '',
       );
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _recoverLostPhoto());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _loadStoredPhotos();
+      await _recoverLostPhoto();
+    });
+  }
+
+  /// Loads the bytes of each slot's stored photo. A photo that is gone
+  /// (Web after a page reload, or a deleted file) is dropped for slots that
+  /// aren't approved yet, so the team simply takes it again; approved
+  /// letters stay approved.
+  Future<void> _loadStoredPhotos() async {
+    final state = _state;
+    for (final letter in station1Letters) {
+      final key = state.station1Photos[letter];
+      if (key == null || _bytes.containsKey(letter)) continue;
+      Uint8List? bytes;
+      try {
+        bytes = await state.photoStore.read(key);
+      } catch (_) {
+        bytes = null;
+      }
+      if (bytes != null) {
+        _bytes[letter] = bytes;
+      } else if (state.station1Status[letter] != Station1Screen.statusPassed) {
+        await state.setStation1Photo(letter, null);
+        await state.setStation1Status(letter, null);
+      }
+    }
+    if (mounted) setState(() {});
   }
 
   @override
@@ -77,7 +105,8 @@ class _Station1ScreenState extends State<Station1Screen> {
   }
 
   /// If Android killed the app while the camera was open, attach the
-  /// recovered photo to the slot that was being captured.
+  /// recovered photo to the slot that was being captured. (A no-op on Web,
+  /// see ImageCaptureService.retrieveLostImage.)
   Future<void> _recoverLostPhoto() async {
     final slot = _state.station1PendingSlot;
     if (slot == null) return;
@@ -91,8 +120,9 @@ class _Station1ScreenState extends State<Station1Screen> {
     }
   }
 
-  /// Copies the photo out of image_picker's evictable cache into the
-  /// persistent store (replacing the slot's previous photo) and records it.
+  /// Copies the photo into the photo store (out of image_picker's evictable
+  /// cache on Android; into session memory on Web), replacing the slot's
+  /// previous photo, and records it.
   Future<void> _storePhoto(String letter, CapturedImage image) async {
     final state = _state;
     _bytes[letter] = image.bytes;
@@ -106,7 +136,7 @@ class _Station1ScreenState extends State<Station1Screen> {
         sourcePath: image.path,
       );
     } catch (e) {
-      // Storage failure: keep playing with the cache copy.
+      // Storage failure: keep playing with the in-memory bytes.
       debugPrint('Could not persist Station 1 photo: $e');
       path = image.path;
     }
@@ -138,11 +168,11 @@ class _Station1ScreenState extends State<Station1Screen> {
   Future<Uint8List?> _photoBytes(String letter) async {
     final cached = _bytes[letter];
     if (cached != null) return cached;
-    final path = _state.station1Photos[letter];
-    if (path == null) return null;
-    final file = File(path);
-    if (!await file.exists()) return null;
-    return _bytes[letter] = await file.readAsBytes();
+    final key = _state.station1Photos[letter];
+    if (key == null) return null;
+    final bytes = await _state.photoStore.read(key);
+    if (bytes != null) _bytes[letter] = bytes;
+    return bytes;
   }
 
   Future<void> _verify(String letter) async {
@@ -284,7 +314,7 @@ class _LetterSlot extends StatelessWidget {
   Widget build(BuildContext context) {
     final passed = status == Station1Screen.statusPassed;
     final failed = status == Station1Screen.statusFailed || reason != null;
-    final hasPhoto = photoBytes != null || photoPath != null;
+    final hasPhoto = photoBytes != null;
     final scheme = Theme.of(context).colorScheme;
     final locked = passed || verifying;
 
@@ -321,7 +351,7 @@ class _LetterSlot extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 _Thumbnail(
-                  path: photoPath,
+                  hasStoredPhoto: photoPath != null,
                   bytes: photoBytes,
                   onTap: locked ? null : onCapture,
                 ),
@@ -388,9 +418,14 @@ class _LetterSlot extends StatelessWidget {
 }
 
 class _Thumbnail extends StatelessWidget {
-  const _Thumbnail({required this.path, required this.bytes, this.onTap});
+  const _Thumbnail({
+    required this.hasStoredPhoto,
+    required this.bytes,
+    this.onTap,
+  });
 
-  final String? path;
+  /// A photo was saved but its bytes aren't loaded (yet / anymore).
+  final bool hasStoredPhoto;
   final Uint8List? bytes;
   final VoidCallback? onTap;
 
@@ -405,12 +440,8 @@ class _Thumbnail extends StatelessWidget {
         gaplessPlayback: true,
         errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
       );
-    } else if (path != null) {
-      child = Image.file(
-        File(path!),
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
-      );
+    } else if (hasStoredPhoto) {
+      child = const Icon(Icons.photo);
     } else {
       child = const Icon(Icons.add_a_photo);
     }

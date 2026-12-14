@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -8,6 +10,7 @@ import 'package:hanukkah_hunt/data/station5_riddle.dart';
 import 'package:hanukkah_hunt/data/station7_questions.dart';
 import 'package:hanukkah_hunt/models/station_info.dart';
 import 'package:hanukkah_hunt/screens/run_to_guide_screen.dart';
+import 'package:hanukkah_hunt/services/image_capture_service.dart';
 import 'package:hanukkah_hunt/screens/stations/station_5_screen.dart';
 import 'package:hanukkah_hunt/state/game_state.dart';
 import 'package:hanukkah_hunt/utils/hebrew.dart';
@@ -78,6 +81,16 @@ void main() {
         startsWith('לפני יותר מאלפיים שנה, יצאו המכבים למלחמה על חירות ישראל'),
       );
       expect(Station5Screen.guideCallout, contains('15 קלפי האותיות'));
+    });
+
+    test('lost-photo recovery is Android-only (skipped on Web/iOS)', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        // Would throw MissingPluginException if it reached the plugin.
+        expect(await ImageCaptureService().retrieveLostImage(), isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
 
     test('quiz has 10 valid questions', () {
@@ -236,6 +249,30 @@ void main() {
       final path = state.station1Photos['ח']!;
       expect(path, contains('/station1_photos/'));
       expect(File(path).readAsBytesSync(), png);
+    });
+  });
+
+  group('station 1 photos gone (e.g. Web reload)', () {
+    testWidgets('unapproved slot is cleared; approved letter stays', (
+      tester,
+    ) async {
+      final state = await pumpAt(
+        tester,
+        station: 1,
+        prepare: (s) async {
+          // Keys whose bytes no longer exist in the store.
+          await s.setStation1Photo('ח', 'memory://station1_photos/gone_1');
+          await s.setStation1Status('ח', 'passed');
+          await s.setStation1Word('ח', 'חנוכייה');
+          await s.setStation1Photo('נ', 'memory://station1_photos/gone_2');
+          await s.setStation1Word('נ', 'נר');
+        },
+      );
+      await tester.pumpAndSettle();
+      expect(state.station1Status['ח'], 'passed');
+      expect(state.station1Photos['ח'], isNotNull);
+      expect(state.station1Photos['נ'], isNull, reason: 'retake needed');
+      expect(state.station1Words['נ'], 'נר', reason: 'word kept');
     });
   });
 

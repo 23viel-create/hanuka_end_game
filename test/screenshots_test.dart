@@ -264,9 +264,6 @@ void main() {
           await s.setStation1Status(letter, Station1Screen.statusPassed);
         }
       },
-      preload: (s) => [
-        for (final path in s.station1Photos.values) FileImage(File(path)),
-      ],
     );
     // Show the letter slots (progress state) rather than only the
     // instructions card.
